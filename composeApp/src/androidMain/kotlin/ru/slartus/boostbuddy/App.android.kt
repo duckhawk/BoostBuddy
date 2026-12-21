@@ -40,6 +40,9 @@ import ru.slartus.boostbuddy.utils.PlatformDataConfiguration
 import ru.slartus.boostbuddy.utils.UnauthorizedException
 
 private const val POST_NOTIFICATIONS_REQUEST_CODE = 1001
+private const val UPSTREAM_APPLICATION_ID = "ru.slartus.boostbuddy"
+private val analyticsEnabled: Boolean
+    get() = !BuildConfig.DEBUG && BuildConfig.APPLICATION_ID == UPSTREAM_APPLICATION_ID
 
 class AndroidApp : Application() {
     companion object {
@@ -53,7 +56,7 @@ class AndroidApp : Application() {
         PlatformDataConfiguration.createDependenciesTree(
             PlatformConfiguration(this, getPlatform()),
             buildList {
-                if (!BuildConfig.DEBUG) {
+                if (analyticsEnabled) {
                     add(AppMetricaAnalyticsTracker(this@AndroidApp))
                 }
             }
@@ -120,7 +123,7 @@ open class BaseComponentActivity : ComponentActivity() {
             }
         }
         consumeDeepLink(intent, handle = savedInstanceState == null)
-        if (!BuildConfig.DEBUG) AppMetrica.reportAppOpen(intent)
+        if (analyticsEnabled) AppMetrica.reportAppOpen(intent)
     }
 
     override fun onNewIntent(intent: Intent) {

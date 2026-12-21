@@ -107,6 +107,8 @@ android {
         targetSdk = 34
 
         applicationId = "ru.slartus.boostbuddy"
+        applicationIdSuffix = ".bg"
+        manifestPlaceholders["appLabel"] = "BoostBuddy BG"
         versionCode = 94
         versionName = "1.20.0"
     }
