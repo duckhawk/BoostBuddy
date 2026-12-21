@@ -12,4 +12,6 @@ internal actual class SettingsFactory actual constructor(val platformConfigurati
     }
 
     actual fun createAuth(): ObservableSettings? = null
+
+    actual fun createHistory(): ObservableSettings = createDefault()
 }

@@ -24,4 +24,10 @@ internal actual class SettingsFactory actual constructor(private val platformCon
         return SharedPreferencesSettings(delegate, commit = true)
     }
 
+    actual fun createHistory(): ObservableSettings {
+        val name = "${platformConfiguration.androidContext.packageName}_history"
+        val delegate = platformConfiguration.androidContext.getSharedPreferences(name, Context.MODE_PRIVATE)
+        return SharedPreferencesSettings(delegate)
+    }
+
 }

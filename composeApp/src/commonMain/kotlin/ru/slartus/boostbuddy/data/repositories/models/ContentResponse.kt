@@ -73,7 +73,8 @@ private fun ContentResponse.parseContentOrNull(): Content? {
                 .sortedWith(playerUrlsComparator)
                 .ifEmpty { return null },
             previewUrl = preview ?: defaultPreview ?: return null,
-            timeCode = timeCode ?: 0
+            timeCode = timeCode ?: 0,
+            duration = duration ?: 0,
         )
 
         "ok_stream" -> {
@@ -98,6 +99,7 @@ private fun ContentResponse.parseContentOrNull(): Content? {
                 playerUrls = liveEdgeUrls,
                 previewUrl = preview ?: defaultPreview.orEmpty(),
                 timeCode = timeCode ?: 0,
+                duration = duration ?: 0,
             )
         }
 

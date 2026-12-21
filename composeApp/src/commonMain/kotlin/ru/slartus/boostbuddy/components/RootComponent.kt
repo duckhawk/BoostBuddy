@@ -38,6 +38,8 @@ import ru.slartus.boostbuddy.components.filter.FilterComponent
 import ru.slartus.boostbuddy.components.filter.FilterComponentImpl
 import ru.slartus.boostbuddy.components.filter.FilterParams
 import ru.slartus.boostbuddy.components.filter.FilterScreenEntryPoint
+import ru.slartus.boostbuddy.components.history.HistoryComponent
+import ru.slartus.boostbuddy.components.history.HistoryComponentImpl
 import ru.slartus.boostbuddy.components.main.MainComponent
 import ru.slartus.boostbuddy.components.main.MainComponentImpl
 import ru.slartus.boostbuddy.components.pairsend.PairSendComponent
@@ -68,6 +70,7 @@ import ru.slartus.boostbuddy.data.repositories.GithubRepository
 import ru.slartus.boostbuddy.data.repositories.PostLikesStore
 import ru.slartus.boostbuddy.data.repositories.ReleaseInfo
 import ru.slartus.boostbuddy.data.repositories.SettingsRepository
+import ru.slartus.boostbuddy.data.repositories.WatchHistoryRepository
 import ru.slartus.boostbuddy.components.video.pickPlayerUrl
 import ru.slartus.boostbuddy.data.repositories.models.Content
 import ru.slartus.boostbuddy.data.repositories.models.PlayerUrl
@@ -113,6 +116,7 @@ interface RootComponent : AppComponent<RootViewAction> {
         class PostChild(val component: PostComponent) : Child()
         class QrLoginChild(val component: QrLoginComponent) : Child()
         class PairSendChild(val component: PairSendComponent) : Child()
+        class HistoryChild(val component: HistoryComponent) : Child()
     }
 
     sealed class DialogChild {
@@ -150,6 +154,7 @@ class RootComponentImpl(
     private val navigationRouter by Inject.lazy<NavigationRouter>()
     private val settingsRepository by Inject.lazy<SettingsRepository>()
     private val postLikesStore by Inject.lazy<PostLikesStore>()
+    private val watchHistoryRepository by Inject.lazy<WatchHistoryRepository>()
     private val githubRepository by Inject.lazy<GithubRepository>()
     private val platformConfiguration by Inject.lazy<PlatformConfiguration>()
     private val permissions by Inject.lazy<Permissions>()
@@ -235,6 +240,7 @@ class RootComponentImpl(
             NavigationTree.AppSettings -> dialogNavigation.activate(
                 DialogConfig.AppSettings
             )
+            NavigationTree.History -> navigation.push(Config.History)
 
             NavigationTree.Logout -> dialogNavigation.activate(DialogConfig.Logout)
             is NavigationTree.Qr -> dialogNavigation.activate(
@@ -348,6 +354,12 @@ class RootComponentImpl(
             is Config.PairSend -> RootComponent.Child.PairSendChild(
                 pairSendComponent(componentContext, config)
             )
+            Config.History -> RootComponent.Child.HistoryChild(
+                HistoryComponentImpl(
+                    componentContext,
+                    onBack = { navigation.popWhile { it == Config.History } },
+                )
+            )
         }
 
     private fun dialogChild(
@@ -422,6 +434,7 @@ class RootComponentImpl(
 
     private fun logout() {
         postLikesStore.reset()
+        watchHistoryRepository.clear()
         scope.launch {
             settingsRepository.putAccessToken(null)
             settingsRepository.putRefreshToken(null)
@@ -703,6 +716,9 @@ class RootComponentImpl(
 
         @Serializable
         data object Subscribes : Config
+
+        @Serializable
+        data object History : Config
 
         @Serializable
         data class BlogConfig(
