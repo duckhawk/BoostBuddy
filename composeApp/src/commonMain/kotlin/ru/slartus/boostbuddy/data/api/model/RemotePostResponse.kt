@@ -29,7 +29,14 @@ internal data class RemotePostResponse(
         val subscriptionLevel: SubscriptionLevel? = null,
         val isPinned: Boolean? = null,
         val tags: JsonElement? = null,
+        val isLiked: Boolean? = null,
+        val reacted: Reacted? = null,
+        val reactionsDisabled: Boolean? = null,
     )
+
+    /** The current user's reaction; absent when they have not reacted. */
+    @Serializable
+    data class Reacted(val actor: String? = null)
 
     @Serializable
     data class SubscriptionLevel(val name: String? = null)

@@ -217,6 +217,21 @@ internal class BoostyApi(
         }))
     }
 
+    suspend fun reactToPost(
+        blog: String,
+        postId: String,
+        reaction: String,
+    ): HttpResponse = httpClient.post("v1/blog/$blog/post/$postId/reaction") {
+        setBody(FormDataContent(Parameters.build {
+            append("reaction", reaction)
+        }))
+    }
+
+    suspend fun removePostReaction(
+        blog: String,
+        postId: String,
+    ): HttpResponse = httpClient.delete("v1/blog/$blog/post/$postId/reaction")
+
     suspend fun pollVote(
         pollId: Int,
         optionIds: List<Int>

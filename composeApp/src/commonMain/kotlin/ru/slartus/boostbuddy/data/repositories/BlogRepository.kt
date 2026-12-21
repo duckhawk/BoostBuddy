@@ -129,8 +129,14 @@ internal fun RemotePostResponse.Post.mapToPostOrNull(): Post? {
             val title = (tag as? JsonObject)?.get("title") as? JsonPrimitive
             title?.takeIf { it.isString }?.content?.trim()?.takeIf(String::isNotEmpty)
         },
+        isLiked = reacted?.actor?.let { it == LIKE_REACTION } ?: (isLiked == true),
+        reactionsDisabled = reactionsDisabled == true,
     )
 }
+
+/** Boosty's "like" is the heart reaction: `count.likes` equals the number of hearts. */
+internal const val LIKE_REACTION = "heart"
+
 
 internal fun RemotePostResponse.Poll.mapToPostPollOrNull(): Poll? {
     return Poll(

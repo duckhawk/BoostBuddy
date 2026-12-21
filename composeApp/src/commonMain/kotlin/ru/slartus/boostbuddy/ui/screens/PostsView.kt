@@ -2,6 +2,7 @@ package ru.slartus.boostbuddy.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,22 +23,30 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Alignment.Companion.Center
 import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.seiko.imageloader.rememberImagePainter
 import kotlinx.collections.immutable.ImmutableList
@@ -47,6 +56,7 @@ import ru.slartus.boostbuddy.data.repositories.models.Poll
 import ru.slartus.boostbuddy.data.repositories.models.PollOption
 import ru.slartus.boostbuddy.data.repositories.models.Post
 import ru.slartus.boostbuddy.data.repositories.models.User
+import ru.slartus.boostbuddy.data.repositories.models.canLike
 import ru.slartus.boostbuddy.ui.common.HorizontalSpacer
 import ru.slartus.boostbuddy.ui.common.VerticalSpacer
 import ru.slartus.boostbuddy.ui.common.isEndOfListReached
@@ -71,6 +81,10 @@ private fun ScrollToHeaderOnAppearEffect(
     }
 }
 
+internal object PostViewTestTags {
+    const val LIKE_BUTTON = "post_view_like_button"
+}
+
 @Composable
 internal fun PostsView(
     items: ImmutableList<FeedPostItem>,
@@ -81,6 +95,7 @@ internal fun PostsView(
     onErrorItemClick: () -> Unit,
     onBlogClick: (post: Post) -> Unit,
     onCommentsClick: (post: Post) -> Unit,
+    onLikeClick: (post: Post) -> Unit,
     onPollOptionClick: (Post, Poll, PollOption) -> Unit,
     onVoteClick: (Post, poll: Poll) -> Unit,
     onDeleteVoteClick: (Post, poll: Poll) -> Unit,
@@ -128,6 +143,7 @@ internal fun PostsView(
                             showBlogInfo = showBlogInfo,
                             onVideoClick = { onVideoItemClick(item, it) },
                             onCommentsClick = { onCommentsClick(item.post) },
+                            onLikeClick = { onLikeClick(item.post) },
                             onPollOptionClick = onPollOptionClick,
                             onVoteClick = onVoteClick,
                             onDeleteVoteClick = onDeleteVoteClick,
@@ -157,6 +173,7 @@ internal fun PostView(
     onBlogClick: () -> Unit,
     onVideoClick: (okVideoData: Content.OkVideo) -> Unit,
     onCommentsClick: () -> Unit,
+    onLikeClick: () -> Unit,
     onPollOptionClick: (Post, Poll, PollOption) -> Unit,
     onVoteClick: (Post, poll: Poll) -> Unit,
     onDeleteVoteClick: (Post, poll: Poll) -> Unit
@@ -260,16 +277,21 @@ internal fun PostView(
             }
             VerticalSpacer(8.dp)
         }
-        FocusableBox(Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .clickable { onCommentsClick() }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            PostActionButton(
+                modifier = Modifier.testTag(PostViewTestTags.LIKE_BUTTON),
+                enabled = post.canLike,
+                onClick = onLikeClick,
             ) {
                 CountView(
-                    icon = Icons.Default.Favorite,
-                    text = post.count.likes.toString()
+                    icon = if (post.isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    text = post.count.likes.toString(),
+                    contentDescription = if (post.isLiked) "Убрать лайк" else "Лайк",
+                    tint = if (post.isLiked) MaterialTheme.colorScheme.error else LocalContentColor.current,
                 )
-                HorizontalSpacer(16.dp)
+            }
+            HorizontalSpacer(16.dp)
+            PostActionButton(onClick = onCommentsClick) {
                 CountView(
                     icon = Icons.AutoMirrored.Default.Comment,
                     text = post.count.comments.toString()
@@ -347,13 +369,38 @@ private fun TitleView(text: String) {
     }
 }
 
+/** A single focus target (D-pad on TV) with the same focus frame as [FocusableBox]. */
 @Composable
-private fun CountView(icon: ImageVector, text: String) {
+private fun PostActionButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier = modifier
+            .onFocusChanged { focused = it.isFocused }
+            .then(if (focused) Modifier.border(1.dp, MaterialTheme.colorScheme.error) else Modifier)
+            .clickable(enabled = enabled, onClick = onClick)
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun CountView(
+    icon: ImageVector,
+    text: String,
+    contentDescription: String = "Icon",
+    tint: Color = LocalContentColor.current,
+) {
     Row {
         Icon(
             modifier = Modifier.size(18.dp),
             imageVector = icon,
-            contentDescription = "Icon"
+            contentDescription = contentDescription,
+            tint = tint,
         )
         HorizontalSpacer(8.dp)
         Text(

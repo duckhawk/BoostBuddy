@@ -84,6 +84,7 @@ internal fun BlogScreen(component: BlogComponent) {
                             onScrolledToEnd = { component.onScrolledToEnd() },
                             onErrorItemClick = { component.onErrorItemClicked() },
                             onCommentsClick = { component.onCommentsClicked(it) },
+                            onLikeClick = { component.onLikeClicked(it) },
                             onPollOptionClick = { post, poll, option ->
                                 component.onPollOptionClicked(post, poll, option)
                             },

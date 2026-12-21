@@ -39,6 +39,7 @@ import ru.slartus.boostbuddy.data.repositories.EventsRepository
 import ru.slartus.boostbuddy.data.repositories.FeedRepository
 import ru.slartus.boostbuddy.data.repositories.GithubRepository
 import ru.slartus.boostbuddy.data.repositories.PhoneAuthRepository
+import ru.slartus.boostbuddy.data.repositories.PostLikesStore
 import ru.slartus.boostbuddy.data.repositories.PostRepository
 import ru.slartus.boostbuddy.data.repositories.ProfileRepository
 import ru.slartus.boostbuddy.data.repositories.SettingsRepository
@@ -174,6 +175,14 @@ object PlatformDataConfiguration {
         bindProvider { new(::BlogRepository) }
         bindSingleton { CommentsRepository(boostyApi = instance()) }
         bindSingleton { PostRepository(boostyApi = instance()) }
+        bindSingleton {
+            val postRepository = instance<PostRepository>()
+            PostLikesStore(
+                sendLike = postRepository::setLiked,
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+                sessionToken = instance<SettingsRepository>().tokenFlow,
+            )
+        }
         bindSingleton { VideoRepository(boostyApi = instance()) }
         bindSingleton { ProfileRepository(boostyApi = instance()) }
         bindSingleton(TAG_HTTP_CLIENT_BOOSTY_AUTH) {

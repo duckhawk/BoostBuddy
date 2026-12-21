@@ -58,6 +58,7 @@ interface BlogComponent {
     fun onPollOptionClicked(post: Post, poll: Poll, pollOption: PollOption)
     fun onVoteClicked(post: Post, poll: Poll)
     fun onDeleteVoteClicked(post: Post, poll: Poll)
+    fun onLikeClicked(post: Post)
     fun onFilterClick()
     fun onDialogDismissed()
     fun onSearchQueryChange(query: String)
