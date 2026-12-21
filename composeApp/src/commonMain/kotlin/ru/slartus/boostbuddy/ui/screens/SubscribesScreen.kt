@@ -15,14 +15,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment.Companion.Center
 import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.seiko.imageloader.rememberImagePainter
@@ -37,29 +52,122 @@ import ru.slartus.boostbuddy.ui.widgets.LoaderView
 
 private const val MY_BLOG_SUBTITLE = "мой блог"
 
+internal object SubscribesScreenTestTags {
+    const val SEARCH_FIELD = "subscribes_search_field"
+    const val SEARCH_CLEAR = "subscribes_search_clear"
+    const val SEARCH_RESULTS = "subscribes_search_results"
+}
+
+/**
+ * @param isVisible false while the screen is in a closed drawer: its content stays composed,
+ * so the author search field must not keep the focus (and the keyboard) there.
+ */
 @Composable
-internal fun SubscribesScreen(component: SubscribesComponent) {
+internal fun SubscribesScreen(component: SubscribesComponent, isVisible: Boolean = true) {
     val state by component.viewStates.subscribeAsState()
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Center
-    ) {
-        when (val progressState = state.progressProgressState) {
-            is SubscribesViewState.ProgressState.Error -> ErrorView(
-                message = progressState.description,
-                onRepeatClick = { component.onRepeatClicked() }
-            )
-
-            SubscribesViewState.ProgressState.Init,
-            SubscribesViewState.ProgressState.Loading -> LoaderView()
-
-            is SubscribesViewState.ProgressState.Loaded -> SubscribesView(
-                items = progressState.items,
-                myBlog = progressState.myBlog,
-                onItemClicked = component::onItemClicked,
-                onMyBlogClicked = component::onMyBlogClicked,
-            )
+    Column(modifier = Modifier.fillMaxSize()) {
+        AuthorSearchField(
+            query = state.searchQuery,
+            onQueryChange = component::onSearchQueryChange,
+            isVisible = isVisible,
+        )
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Center
+        ) {
+            if (state.searchQuery.isBlank()) {
+                SubscribesContent(state, component)
+            } else {
+                SearchContent(state.searchState, component)
+            }
         }
+    }
+}
+
+@Composable
+private fun AuthorSearchField(query: String, onQueryChange: (String) -> Unit, isVisible: Boolean) {
+    var isFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(isVisible) {
+        if (!isVisible && isFocused) {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+        }
+    }
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .focusProperties { canFocus = isVisible }
+            .onFocusChanged { isFocused = it.isFocused }
+            .testTag(SubscribesScreenTestTags.SEARCH_FIELD),
+        placeholder = { Text("Поиск авторов") },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(
+                    modifier = Modifier.testTag(SubscribesScreenTestTags.SEARCH_CLEAR),
+                    onClick = { onQueryChange("") },
+                ) {
+                    Icon(Icons.Filled.Close, contentDescription = "Очистить")
+                }
+            }
+        },
+        singleLine = true,
+    )
+}
+
+@Composable
+private fun SearchContent(
+    searchState: SubscribesViewState.SearchState,
+    component: SubscribesComponent,
+) {
+    when (searchState) {
+        SubscribesViewState.SearchState.Idle,
+        SubscribesViewState.SearchState.Loading -> LoaderView()
+
+        is SubscribesViewState.SearchState.Error -> ErrorView(
+            message = searchState.description,
+            onRepeatClick = component::onSearchRepeatClicked
+        )
+
+        is SubscribesViewState.SearchState.Loaded -> if (searchState.blogs.isEmpty()) {
+            EmptyView()
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag(SubscribesScreenTestTags.SEARCH_RESULTS),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                items(searchState.blogs, key = { it.blogUrl }) { blog ->
+                    BlogView(blog, onClick = { component.onSearchResultClicked(blog) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubscribesContent(state: SubscribesViewState, component: SubscribesComponent) {
+    when (val progressState = state.progressProgressState) {
+        is SubscribesViewState.ProgressState.Error -> ErrorView(
+            message = progressState.description,
+            onRepeatClick = { component.onRepeatClicked() }
+        )
+
+        SubscribesViewState.ProgressState.Init,
+        SubscribesViewState.ProgressState.Loading -> LoaderView()
+
+        is SubscribesViewState.ProgressState.Loaded -> SubscribesView(
+            items = progressState.items,
+            myBlog = progressState.myBlog,
+            onItemClicked = component::onItemClicked,
+            onMyBlogClicked = component::onMyBlogClicked,
+        )
     }
 }
 

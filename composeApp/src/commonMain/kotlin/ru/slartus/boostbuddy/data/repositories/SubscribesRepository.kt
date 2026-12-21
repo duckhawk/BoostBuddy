@@ -3,6 +3,7 @@ package ru.slartus.boostbuddy.data.repositories
 import io.ktor.client.call.body
 import kotlinx.serialization.Serializable
 import ru.slartus.boostbuddy.data.api.BoostyApi
+import ru.slartus.boostbuddy.data.api.model.RemoteSearchBlogsResponse
 import ru.slartus.boostbuddy.utils.fetchOrError
 
 internal class SubscribesRepository(
@@ -16,6 +17,11 @@ internal class SubscribesRepository(
             ).body()
 
             response.data?.mapNotNull { it.toSubscribeItemOrNull() } ?: emptyList()
+        }
+
+    suspend fun searchBlogs(query: String): Result<List<Blog>> =
+        fetchOrError {
+            boostyApi.searchBlogs(query = query, limit = SEARCH_BLOGS_LIMIT).toBlogs()
         }
 
     suspend fun getMyBlog(blogUrl: String): Result<Blog?> =
@@ -45,6 +51,21 @@ internal class SubscribesRepository(
                 owner = Owner(name = ownerName, avatarUrl = owner.avatarUrl),
             )
         }
+}
+
+private const val SEARCH_BLOGS_LIMIT = 30
+
+/** Results without a blog URL or owner name cannot be opened and are dropped. */
+internal fun RemoteSearchBlogsResponse.toBlogs(): List<Blog> =
+    data?.searchBlogs?.mapNotNull { it.blog?.toBlogOrNull() }.orEmpty()
+
+private fun RemoteSearchBlogsResponse.Blog.toBlogOrNull(): Blog? {
+    val ownerName = owner?.name?.takeIf { it.isNotBlank() } ?: return null
+    return Blog(
+        title = title.orEmpty(),
+        blogUrl = blogUrl?.takeIf { it.isNotBlank() } ?: return null,
+        owner = Owner(name = ownerName, avatarUrl = owner.avatarUrl),
+    )
 }
 
 private fun SubscribesResponse.Data.toSubscribeItemOrNull(): SubscribeItem? {
