@@ -109,8 +109,8 @@ android {
         applicationId = "ru.slartus.boostbuddy"
         applicationIdSuffix = ".bg"
         manifestPlaceholders["appLabel"] = "BoostBuddy BG"
-        versionCode = 94
-        versionName = "1.20.0"
+        versionCode = 9401
+        versionName = "1.20.0.1"
     }
 
     signingConfigs {
