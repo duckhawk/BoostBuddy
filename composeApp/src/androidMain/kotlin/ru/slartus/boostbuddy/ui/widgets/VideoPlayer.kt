@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -75,9 +76,14 @@ actual fun VideoPlayer(
         }
     )
 
+    val currentOnContentPositionChange by rememberUpdatedState(onContentPositionChange)
+    // Player events are not emitted while playback just progresses, so report the position
+    // every tick as well (TimeCodeManager debounces what is sent to Boosty); otherwise the
+    // position of a long uninterrupted session is not saved.
     LaunchedEffect(exoPlayer) {
         while (isActive) {
             playingPosition = exoPlayer.contentPosition
+            if (exoPlayer.isPlaying) currentOnContentPositionChange(exoPlayer.contentPosition)
             delay(SEEK_UPDATE_INTERVAL_MS)
         }
     }

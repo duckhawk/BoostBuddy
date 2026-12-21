@@ -42,10 +42,12 @@ import ru.slartus.boostbuddy.data.repositories.PhoneAuthRepository
 import ru.slartus.boostbuddy.data.repositories.PostRepository
 import ru.slartus.boostbuddy.data.repositories.ProfileRepository
 import ru.slartus.boostbuddy.data.repositories.SettingsRepository
+import ru.slartus.boostbuddy.data.repositories.SettingsWatchHistoryStorage
 import ru.slartus.boostbuddy.data.repositories.StreamRepository
 import ru.slartus.boostbuddy.data.repositories.SubscribesRepository
 import ru.slartus.boostbuddy.data.repositories.TagRepository
 import ru.slartus.boostbuddy.data.repositories.VideoRepository
+import ru.slartus.boostbuddy.data.repositories.WatchHistoryRepository
 import ru.slartus.boostbuddy.data.repositories.comments.CommentsRepository
 import ru.slartus.boostbuddy.data.settings.SettingsFactory
 import ru.slartus.boostbuddy.navigation.NavigationRouterImpl
@@ -102,6 +104,15 @@ object PlatformDataConfiguration {
                     settings = instance(),
                     authSettings = instance(TAG_AUTH_SETTINGS),
                     coroutineScope = instance(),
+                )
+            }
+            bindSingleton {
+                WatchHistoryRepository(
+                    storage = SettingsWatchHistoryStorage(
+                        SettingsFactory(platformConfiguration = instance()).createHistory()
+                    ),
+                    json = instance(),
+                    scope = instance(),
                 )
             }
         }

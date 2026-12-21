@@ -3,6 +3,7 @@ package ru.slartus.boostbuddy.ui.screens.main
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Feedback
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
@@ -42,6 +43,7 @@ internal fun MainTopAppBar(
                 expanded = showDropDownMenu,
                 onDismiss = { showDropDownMenu = false },
                 onSettingsClick = component::onSettingsClicked,
+                onHistoryClick = component::onHistoryClicked,
                 onFeedbackClick = component::onFeedbackClicked,
                 onLogoutClick = component::onLogoutClicked
             )
@@ -67,6 +69,7 @@ private fun AppDropdownMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     onSettingsClick: () -> Unit,
+    onHistoryClick: () -> Unit,
     onFeedbackClick: () -> Unit,
     onLogoutClick: () -> Unit,
 ) {
@@ -74,6 +77,14 @@ private fun AppDropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss
     ) {
+        DropdownMenuItem(
+            text = { Text("История просмотров") },
+            leadingIcon = { Icon(Icons.Filled.History, "История просмотров") },
+            onClick = {
+                onDismiss()
+                onHistoryClick()
+            }
+        )
         DropdownMenuItem(
             text = { Text("Настройки") },
             leadingIcon = { Icon(Icons.Filled.Settings, "Settings") },

@@ -27,6 +27,7 @@ sealed class Content {
         val playerUrls: List<PlayerUrl>,
         val previewUrl: String,
         val timeCode: Long,
+        val duration: Long = 0,
     ) : Content()
 
     @Serializable

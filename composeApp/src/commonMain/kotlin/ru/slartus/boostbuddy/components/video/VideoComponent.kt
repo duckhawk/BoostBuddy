@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
 import ru.slartus.boostbuddy.components.BaseComponent
 import ru.slartus.boostbuddy.components.video.VideoState.Buffering
 import ru.slartus.boostbuddy.components.video.VideoState.Ended
@@ -21,10 +22,13 @@ import ru.slartus.boostbuddy.data.repositories.PostRepository
 import ru.slartus.boostbuddy.data.repositories.SettingsRepository
 import ru.slartus.boostbuddy.data.repositories.StreamRepository
 import ru.slartus.boostbuddy.data.repositories.VideoRepository
+import ru.slartus.boostbuddy.data.repositories.WatchHistoryItem
+import ru.slartus.boostbuddy.data.repositories.WatchHistoryRepository
 import ru.slartus.boostbuddy.data.repositories.models.Content
 import ru.slartus.boostbuddy.data.repositories.models.PlayerUrl
 import ru.slartus.boostbuddy.data.repositories.models.VideoScaleMode
 import ru.slartus.boostbuddy.utils.PlatformConfiguration
+import kotlin.math.abs
 
 @Stable
 interface VideoComponent {
@@ -85,6 +89,7 @@ internal class VideoComponentImpl(
     private val postRepository by Inject.lazy<PostRepository>()
     private val streamRepository by Inject.lazy<StreamRepository>()
     private val settingsRepository by Inject.lazy<SettingsRepository>()
+    private val watchHistoryRepository by Inject.lazy<WatchHistoryRepository>()
     private val platformConfiguration by Inject.lazy<PlatformConfiguration>()
     private val timeCodeManager = TimeCodeManager(
         scope = scope,
@@ -100,6 +105,9 @@ internal class VideoComponentImpl(
     private var bufferingDebounceJob: Job? = null
     private var autoRecoveryAttempted = false
     private var recoverJob: Job? = null
+    /** The history entry of this video; null until the post is loaded and for live streams. */
+    private var historyItem: WatchHistoryItem? = null
+    private var lastPosition = 0L
 
     init {
         if (liveStreamModel != null) {
@@ -117,6 +125,7 @@ internal class VideoComponentImpl(
                 postId = postId,
                 postData = postData
             )
+            lifecycle.doOnDestroy { persistHistory() }
         }
         subscribePlaybackSpeed()
         subscribeScaleMode()
@@ -251,6 +260,9 @@ internal class VideoComponentImpl(
     override fun onContentPositionChange(position: Long) {
         if (liveStreamModel != null) return
         timeCodeManager.onPositionChanged(position)
+        val item = historyItem ?: return
+        lastPosition = position
+        if (abs(position - item.positionMs) >= HISTORY_WRITE_INTERVAL_MS) persistHistory()
     }
 
     override fun onStopClicked() {
@@ -258,6 +270,7 @@ internal class VideoComponentImpl(
             liveStreamModel.stopHeartbeat()
         } else {
             timeCodeManager.putLastPosition()
+            persistHistory()
         }
         onStopClicked.invoke()
     }
@@ -326,6 +339,22 @@ internal class VideoComponentImpl(
                 ?.filterIsInstance<Content.OkVideo>()
                 ?.find { it.id == postData.id }
                 ?: postData
+            // Playback resumes from the server time code, so the history starts from it too.
+            val item = WatchHistoryItem(
+                blogUrl = blogUrl,
+                postId = postId,
+                videoId = refreshData.id,
+                title = refreshData.title,
+                postTitle = post?.title,
+                authorName = post?.user?.name,
+                previewUrl = refreshData.previewUrl,
+                positionMs = refreshData.timeCode * 1000,
+                durationMs = refreshData.duration * 1000,
+                watchedAt = Clock.System.now().toEpochMilliseconds(),
+            )
+            historyItem = item
+            lastPosition = item.positionMs
+            watchHistoryRepository.upsert(item)
             timeCodeManager.setContentId(refreshData.id)
             viewState = viewState.copy(
                 postData = refreshData,
@@ -335,7 +364,18 @@ internal class VideoComponentImpl(
         }
     }
 
+    private fun persistHistory() {
+        val item = historyItem ?: return
+        val updated = item.copy(
+            positionMs = lastPosition,
+            watchedAt = Clock.System.now().toEpochMilliseconds(),
+        )
+        historyItem = updated
+        watchHistoryRepository.upsert(updated)
+    }
+
     private companion object {
         private const val LOADING_DEBOUNCE_MS = 500L
+        private const val HISTORY_WRITE_INTERVAL_MS = 10_000L
     }
 }

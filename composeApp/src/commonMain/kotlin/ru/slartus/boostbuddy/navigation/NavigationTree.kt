@@ -20,6 +20,7 @@ object NavigationTree {
     ) : Screen
 
     data object AppSettings : Screen
+    data object History : Screen
 
     data object Logout : Screen
     class Qr(val title: String, val url: String) : Screen
