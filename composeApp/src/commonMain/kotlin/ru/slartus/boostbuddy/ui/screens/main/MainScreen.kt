@@ -88,7 +88,10 @@ internal fun MainScreen(component: MainComponent) {
                     drawerContainerColor = MaterialTheme.colorScheme.surface,
                     windowInsets = WindowInsets(0, 0, 0, 0),
                 ) {
-                    SubscribesScreen(component.subscribesComponent)
+                    SubscribesScreen(
+                        component = component.subscribesComponent,
+                        isVisible = drawerState.isOpen,
+                    )
                 }
             }
         ) {

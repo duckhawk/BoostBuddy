@@ -20,6 +20,7 @@ import ru.slartus.boostbuddy.data.api.model.RemoteFeedResponse
 import ru.slartus.boostbuddy.data.api.model.RemoteFeedTagResponse
 import ru.slartus.boostbuddy.data.api.model.RemotePostResponse
 import ru.slartus.boostbuddy.data.api.model.RemoteSearchResponse
+import ru.slartus.boostbuddy.data.api.model.RemoteSearchBlogsResponse
 import ru.slartus.boostbuddy.data.ktor.SkipTokenRefresh
 import kotlin.time.ExperimentalTime
 
@@ -181,6 +182,14 @@ internal class BoostyApi(
         if (toTimestamp != null)
             parameter("to_ts", toTimestamp)
         parameter("search_query", query)
+    }.body()
+
+    suspend fun searchBlogs(
+        query: String,
+        limit: Int,
+    ): RemoteSearchBlogsResponse = httpClient.get("v1/search/blog/") {
+        parameter("search_query", query)
+        parameter("limit", limit)
     }.body()
 
     suspend fun post(
