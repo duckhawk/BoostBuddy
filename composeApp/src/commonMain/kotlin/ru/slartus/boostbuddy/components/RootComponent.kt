@@ -65,6 +65,7 @@ import ru.slartus.boostbuddy.data.pairing.PairingTarget
 import ru.slartus.boostbuddy.data.repositories.AppSettings
 import ru.slartus.boostbuddy.data.repositories.Blog
 import ru.slartus.boostbuddy.data.repositories.GithubRepository
+import ru.slartus.boostbuddy.data.repositories.PostLikesStore
 import ru.slartus.boostbuddy.data.repositories.ReleaseInfo
 import ru.slartus.boostbuddy.data.repositories.SettingsRepository
 import ru.slartus.boostbuddy.components.video.pickPlayerUrl
@@ -148,6 +149,7 @@ class RootComponentImpl(
     private val dialogNavigation = SlotNavigation<DialogConfig>()
     private val navigationRouter by Inject.lazy<NavigationRouter>()
     private val settingsRepository by Inject.lazy<SettingsRepository>()
+    private val postLikesStore by Inject.lazy<PostLikesStore>()
     private val githubRepository by Inject.lazy<GithubRepository>()
     private val platformConfiguration by Inject.lazy<PlatformConfiguration>()
     private val permissions by Inject.lazy<Permissions>()
@@ -419,6 +421,7 @@ class RootComponentImpl(
         }
 
     private fun logout() {
+        postLikesStore.reset()
         scope.launch {
             settingsRepository.putAccessToken(null)
             settingsRepository.putRefreshToken(null)

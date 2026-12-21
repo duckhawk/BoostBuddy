@@ -16,6 +16,7 @@ import ru.slartus.boostbuddy.data.auth.boostyClientId
 import ru.slartus.boostbuddy.data.auth.parseCookieHeader
 import ru.slartus.boostbuddy.data.log.logger
 import ru.slartus.boostbuddy.data.repositories.PhoneAuthRepository
+import ru.slartus.boostbuddy.data.repositories.PostLikesStore
 import ru.slartus.boostbuddy.data.repositories.ProfileRepository
 import ru.slartus.boostbuddy.data.repositories.SettingsRepository
 import ru.slartus.boostbuddy.data.repositories.models.AuthResponse
@@ -46,6 +47,7 @@ internal class AuthComponentImpl(
     private val onQrLogin: () -> Unit,
 ) : BaseComponent<AuthViewState, Any>(componentContext, AuthViewState()), AuthComponent {
     private val settingsRepository by Inject.lazy<SettingsRepository>()
+    private val postLikesStore by Inject.lazy<PostLikesStore>()
     private val profileRepository by Inject.lazy<ProfileRepository>()
     private val phoneAuthRepository by Inject.lazy<PhoneAuthRepository>()
     private val json by Inject.lazy<Json>()
@@ -63,6 +65,7 @@ internal class AuthComponentImpl(
     }
 
     private fun clearToken() {
+        postLikesStore.reset()
         scope.launch {
             settingsRepository.putAccessToken(null)
             settingsRepository.putRefreshToken(null)

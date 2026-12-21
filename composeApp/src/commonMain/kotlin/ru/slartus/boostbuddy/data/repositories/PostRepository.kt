@@ -23,6 +23,12 @@ internal class PostRepository(
             response.mapToPostOrNull() ?: error("Ошибка данных")
         }
 
+    suspend fun setLiked(blog: String, postId: String, liked: Boolean): Result<Unit> =
+        fetchOrError {
+            if (liked) boostyApi.reactToPost(blog, postId, LIKE_REACTION)
+            else boostyApi.removePostReaction(blog, postId)
+        }
+
     suspend fun pollVote(pollId: Int, optionIds: List<Int>): Result<Unit> =
         fetchOrError {
             boostyApi.pollVote(pollId, optionIds)

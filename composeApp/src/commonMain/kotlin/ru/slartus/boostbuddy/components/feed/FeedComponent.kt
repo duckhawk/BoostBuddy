@@ -30,6 +30,7 @@ interface FeedComponent {
     fun onPollOptionClicked(post: Post, poll: Poll, pollOption: PollOption)
     fun onVoteClicked(post: Post, poll: Poll)
     fun onDeleteVoteClicked(post: Post, poll: Poll)
+    fun onLikeClicked(post: Post)
     fun onBlogClicked(post: Post)
     fun filter(filter: Filter)
     fun search(query: String)

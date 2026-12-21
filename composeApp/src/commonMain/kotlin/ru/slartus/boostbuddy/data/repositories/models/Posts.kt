@@ -36,6 +36,9 @@ data class Post(
     val subscriptionLevelName: String? = null,
     val isPinned: Boolean = false,
     val tags: List<String> = emptyList(),
+    /** The current user put the "heart" reaction, which is what [PostCount.likes] counts. */
+    val isLiked: Boolean = false,
+    val reactionsDisabled: Boolean = false,
 ) {
     val publishedAtString: String get() = dateTimeFromUnix(publishedAt).toHumanString()
 }
@@ -68,6 +71,16 @@ data class PollOption(
 
 @Serializable
 data class PostCount(val likes: Int, val comments: Int)
+
+/** Optimistic like toggle: the like state and the likes counter change together. */
+fun Post.withLiked(liked: Boolean): Post {
+    if (liked == isLiked) return this
+    val likes = (count.likes + if (liked) 1 else -1).coerceAtLeast(0)
+    return copy(isLiked = liked, count = count.copy(likes = likes))
+}
+
+/** Reactions can only be left on posts the user has access to and where they are enabled. */
+val Post.canLike: Boolean get() = hasAccess && !reactionsDisabled
 @Serializable
 data class PostDataTextContent(
     val text: String,

@@ -7,6 +7,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 import ru.slartus.boostbuddy.components.BaseComponent
 import ru.slartus.boostbuddy.data.Inject
+import ru.slartus.boostbuddy.data.repositories.PostLikesStore
 import ru.slartus.boostbuddy.data.repositories.PostRepository
 import ru.slartus.boostbuddy.data.repositories.SettingsRepository
 import ru.slartus.boostbuddy.data.repositories.comments.CommentsRepository
@@ -30,6 +31,7 @@ interface PostComponent {
     fun onPollOptionClicked(poll: Poll, pollOption: PollOption)
     fun onVoteClicked(poll: Poll)
     fun onDeleteVoteClicked(poll: Poll)
+    fun onLikeClicked()
 
     val viewStates: Value<PostViewState>
     val onBackClicked: () -> Unit
@@ -46,11 +48,21 @@ class PostComponentImpl(
     private val settingsRepository by Inject.lazy<SettingsRepository>()
     private val commentsRepository by Inject.lazy<CommentsRepository>()
     private val postRepository by Inject.lazy<PostRepository>()
+    private val likesStore by Inject.lazy<PostLikesStore>()
     private val navigationRouter by Inject.lazy<NavigationRouter>()
     private val blogUrl: String = post.user.blogUrl
 
     init {
         subscribeToken()
+        subscribeLikes()
+    }
+
+    private fun subscribeLikes() {
+        scope.launch {
+            likesStore.likes.collect {
+                viewState = viewState.copy(post = likesStore.apply(viewState.post))
+            }
+        }
     }
 
     private fun subscribeToken() {
@@ -207,6 +219,10 @@ class PostComponentImpl(
 
             refreshPoll(poll.id)
         }
+    }
+
+    override fun onLikeClicked() {
+        likesStore.toggle(viewState.post)
     }
 
     private fun replacePoll(newPoll: Poll) {

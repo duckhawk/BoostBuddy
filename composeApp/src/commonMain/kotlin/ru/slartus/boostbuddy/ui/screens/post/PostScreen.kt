@@ -108,7 +108,8 @@ internal fun PostScreen(component: PostComponent) {
                                 component.onPollOptionClicked(poll, option)
                             },
                             onVoteClick = { _, poll -> component.onVoteClicked(poll) },
-                            onDeleteVoteClick = { _, poll -> component.onDeleteVoteClicked(poll) }
+                            onDeleteVoteClick = { _, poll -> component.onDeleteVoteClicked(poll) },
+                            onLikeClick = { component.onLikeClicked() },
                         )
             }
         }
@@ -124,7 +125,8 @@ private fun FullPostView(
     onVideoClick: (okVideoData: Content.OkVideo) -> Unit,
     onPollOptionClick: (Post, Poll, PollOption) -> Unit,
     onVoteClick: (Post, poll: Poll) -> Unit,
-    onDeleteVoteClick: (Post, poll: Poll) -> Unit
+    onDeleteVoteClick: (Post, poll: Poll) -> Unit,
+    onLikeClick: () -> Unit,
 ) {
     val state = rememberLazyListState(initialFirstVisibleItemIndex = 1)
     LazyColumn(modifier = Modifier.fillMaxSize(), state = state) {
@@ -134,6 +136,7 @@ private fun FullPostView(
                 showBlogInfo = false,
                 onVideoClick = onVideoClick,
                 onCommentsClick = {},
+                onLikeClick = onLikeClick,
                 onPollOptionClick = onPollOptionClick,
                 onVoteClick = onVoteClick,
                 onDeleteVoteClick = onDeleteVoteClick,

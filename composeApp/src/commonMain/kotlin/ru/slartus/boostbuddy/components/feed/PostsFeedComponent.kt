@@ -7,12 +7,14 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import ru.slartus.boostbuddy.components.BaseComponent
 import ru.slartus.boostbuddy.components.common.ProgressState
 import ru.slartus.boostbuddy.data.Inject
 import ru.slartus.boostbuddy.data.repositories.Blog
 import ru.slartus.boostbuddy.data.repositories.Owner
+import ru.slartus.boostbuddy.data.repositories.PostLikesStore
 import ru.slartus.boostbuddy.data.repositories.PostRepository
 import ru.slartus.boostbuddy.data.repositories.SettingsRepository
 import ru.slartus.boostbuddy.data.repositories.models.Content
@@ -44,6 +46,15 @@ abstract class PostsFeedComponent<State : Any, Action>(
     private val navigationRouter by Inject.lazy<NavigationRouter>()
     private val settingsRepository by Inject.lazy<SettingsRepository>()
     private val postRepository by Inject.lazy<PostRepository>()
+    private val likesStore by Inject.lazy<PostLikesStore>()
+
+    init {
+        // drop(1): the current value is applied when items are loaded; the subclass state
+        // that applyLikes() reads is not initialised yet while this constructor runs.
+        scope.launch {
+            likesStore.likes.drop(1).collect { applyLikes() }
+        }
+    }
 
     protected abstract val extra: Extra?
     protected abstract val viewStateItems: List<FeedPostItem>
@@ -87,7 +98,7 @@ abstract class PostsFeedComponent<State : Any, Action>(
                 ensureActive()
                 response.fold(
                     onSuccess = { data ->
-                        val items = data.items.map { FeedPostItem.PostItem(it) }.toImmutableList()
+                        val items = data.items.map { FeedPostItem.PostItem(likesStore.apply(it)) }.toImmutableList()
                         onNewItems(items, data.extra)
                         onProgressStateChanged(ProgressState.Loaded)
                     },
@@ -117,7 +128,7 @@ abstract class PostsFeedComponent<State : Any, Action>(
             response.fold(
                 onSuccess = { data ->
                     val items =
-                        viewStateItems.plusItems(data.items.map { FeedPostItem.PostItem(it) })
+                        viewStateItems.plusItems(data.items.map { FeedPostItem.PostItem(likesStore.apply(it)) })
                     onNewItems(items, data.extra)
                     onProgressStateChanged(ProgressState.Loaded)
                 },
@@ -202,6 +213,17 @@ abstract class PostsFeedComponent<State : Any, Action>(
 
             refreshPoll(post, poll.id)
         }
+    }
+
+    fun onLikeClicked(post: Post) {
+        likesStore.toggle(post)
+    }
+
+    private fun applyLikes() {
+        val items = viewStateItems.map { item ->
+            if (item is FeedPostItem.PostItem) item.copy(post = likesStore.apply(item.post)) else item
+        }
+        if (items != viewStateItems) onNewItems(items.toImmutableList(), extra)
     }
 
     fun onBlogClicked(post: Post) {
