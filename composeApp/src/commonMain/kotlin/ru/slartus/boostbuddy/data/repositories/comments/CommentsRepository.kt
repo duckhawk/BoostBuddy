@@ -50,7 +50,7 @@ internal class CommentsRepository(
  * marker per line. Blank lines are dropped.
  */
 internal fun buildCommentData(text: String): String = buildJsonArray {
-    text.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { line ->
+    text.trim().lines().map { it.trimEnd() }.filter { it.isNotEmpty() }.forEach { line ->
         val content = buildJsonArray {
             add(line)
             add("unstyled")

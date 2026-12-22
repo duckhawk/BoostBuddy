@@ -48,4 +48,12 @@ class CreateCommentTest {
         assertEquals(listOf("c4"), replied[0].comment.replies.comments.map { it.id })
         assertEquals(0, replied[1].comment.replies.comments.size)
     }
+
+    @Test
+    fun commentBroughtByAReloadIsNotDuplicated() {
+        val items = listOf(PostViewItem.CommentItem(comment(1)), PostViewItem.CommentItem(comment(3)))
+        assertEquals(items, items.withComment(comment(3), replyTo = null))
+        val replied = items.withComment(comment(4), replyTo = comment(1))
+        assertEquals(replied, replied.withComment(comment(4), replyTo = comment(1)))
+    }
 }

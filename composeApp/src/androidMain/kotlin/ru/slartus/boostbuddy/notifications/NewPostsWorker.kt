@@ -24,10 +24,10 @@ internal class NewPostsWorker(
     context: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
-    // Lazy: WorkManager may create the worker before Application.onCreate has set up the DI.
-    private val settings by Inject.lazy<SettingsRepository>()
-    private val tracker by Inject.lazy<NewPostsTracker>()
-    private val feed by Inject.lazy<FeedRepository>()
+    // Not Inject.lazy, which reads the DI right away: WorkManager may create the worker before Application.onCreate has set up the DI.
+    private val settings by lazy { Inject.instance<SettingsRepository>() }
+    private val tracker by lazy { Inject.instance<NewPostsTracker>() }
+    private val feed by lazy { Inject.instance<FeedRepository>() }
 
     override suspend fun doWork(): Result {
         if (!isActive()) return Result.success()

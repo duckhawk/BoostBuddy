@@ -12,7 +12,12 @@ import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.http.ContentType
 import io.ktor.http.Parameters
+import io.ktor.http.content.OutgoingContent
+import io.ktor.http.formUrlEncode
+import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.writeFully
 import kotlinx.datetime.Clock
 import ru.slartus.boostbuddy.data.api.model.RemoteBlogInfoResponse
 import ru.slartus.boostbuddy.data.api.model.RemoteBlogTagResponse
@@ -235,7 +240,7 @@ internal class BoostyApi(
         data: String,
         replyId: Int?,
     ): HttpResponse = httpClient.post("v1/blog/$blog/post/$postId/comment/") {
-        setBody(FormDataContent(Parameters.build {
+        setBody(OneShotFormContent(Parameters.build {
             append("data", data)
             if (replyId != null) append("reply_id", replyId.toString())
         }))
@@ -318,4 +323,18 @@ internal class BoostyApi(
     suspend fun videoStreamUnlike(
         blog: String,
     ): HttpResponse = httpClient.delete("v1/blog/$blog/video_stream/like")
+}
+
+/**
+ * A form streamed to the engine: OkHttp silently resends a buffered body when the connection
+ * breaks, which could publish the same comment twice, but never a streamed one.
+ */
+private class OneShotFormContent(parameters: Parameters) : OutgoingContent.WriteChannelContent() {
+    private val bytes = parameters.formUrlEncode().encodeToByteArray()
+    override val contentLength: Long = bytes.size.toLong()
+    override val contentType: ContentType = ContentType.Application.FormUrlEncoded
+
+    override suspend fun writeTo(channel: ByteWriteChannel) {
+        channel.writeFully(bytes)
+    }
 }

@@ -58,6 +58,9 @@ class PostComponentImpl(
     private val navigationRouter by Inject.lazy<NavigationRouter>()
     private val blogUrl: String = post.user.blogUrl
 
+    /** Sent on this screen, with the comment each one replies to. */
+    private val sentComments = mutableListOf<Pair<Comment, Comment?>>()
+
     init {
         subscribeToken()
         subscribeLikes()
@@ -87,6 +90,7 @@ class PostComponentImpl(
                 add(PostViewItem.LoadingMore)
                 addAll(viewState.comments)
             }.toImmutableList())
+        val sentBefore = sentComments.size
         scope.launch {
             val response = commentsRepository.getComments(
                 url = blogUrl,
@@ -103,6 +107,12 @@ class PostComponentImpl(
                         addAll(viewState.comments)
                 }
                     .distinctBy { it.id }
+                    // The response may be older than a comment sent while it was loading.
+                    .let { items ->
+                        sentComments.drop(sentBefore).fold(items) { acc, (comment, replyTo) ->
+                            acc.withComment(comment, replyTo)
+                        }
+                    }
                     .toImmutableList()
                 viewState =
                     viewState.copy(
@@ -157,7 +167,7 @@ class PostComponentImpl(
                             item.copy(
                                 comment = item.comment.copy(
                                     replies = Comments(
-                                        comments = newItems + item.comment.replies.comments,
+                                        comments = (newItems + item.comment.replies.comments).distinctBy { it.id },
                                         hasMore = data.hasMore
                                     )
                                 )
@@ -265,6 +275,7 @@ class PostComponentImpl(
     }
 
     private fun addComment(comment: Comment, replyTo: Comment?) {
+        sentComments += comment to replyTo
         val count = viewState.post.count
         viewState = viewState.copy(
             post = viewState.post.copy(count = count.copy(comments = count.comments + 1)),
@@ -286,11 +297,16 @@ class PostComponentImpl(
     }
 }
 
-/** The list is oldest first, so a new comment goes last; a reply goes last in its thread. */
+/**
+ * The list is oldest first, so a new comment goes last; a reply goes last in its thread.
+ * A comment that is already there (a reload may have brought it) is not added again.
+ */
 internal fun List<PostViewItem>.withComment(comment: Comment, replyTo: Comment?): List<PostViewItem> =
-    if (replyTo == null) this + PostViewItem.CommentItem(comment)
-    else map { item ->
+    if (replyTo == null) {
+        if (any { it.id == comment.id }) this else this + PostViewItem.CommentItem(comment)
+    } else map { item ->
         if (item !is PostViewItem.CommentItem || item.comment.id != replyTo.id) return@map item
         val replies = item.comment.replies
+        if (replies.comments.any { it.id == comment.id }) return@map item
         item.copy(comment = item.comment.copy(replies = replies.copy(comments = replies.comments + comment)))
     }
