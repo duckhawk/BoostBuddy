@@ -1,12 +1,15 @@
 package ru.slartus.boostbuddy.data.repositories
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toSize
 import kotlinx.serialization.json.Json
 import ru.slartus.boostbuddy.data.repositories.models.Post
 import ru.slartus.boostbuddy.data.repositories.models.PostCount
 import ru.slartus.boostbuddy.data.repositories.models.User
 import ru.slartus.boostbuddy.ui.screens.blog.imageFileName
+import ru.slartus.boostbuddy.ui.screens.blog.imageMimeType
 import ru.slartus.boostbuddy.ui.screens.blog.zoomedOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,16 +49,29 @@ class BookmarksTest {
     @Test
     fun zoomKeepsThePointUnderTheFingersWithinTheEdges() {
         val size = IntSize(1000, 2000)
-        assertOffset(Offset.Zero, zoomedOffset(Offset.Zero, Offset(500f, 1000f), Offset.Zero, 1f, 2f, size))
+        assertOffset(Offset.Zero, zoomedOffset(Offset.Zero, Offset(500f, 1000f), Offset.Zero, 1f, 2f, size, size.toSize()))
         // The point right of the center by 100 moves to 200 at x2, so the image shifts back by 100.
-        assertOffset(Offset(-100f, 0f), zoomedOffset(Offset.Zero, Offset(600f, 1000f), Offset.Zero, 1f, 2f, size))
-        assertOffset(Offset(500f, 1000f), zoomedOffset(Offset.Zero, Offset(500f, 1000f), Offset(9e5f, 9e5f), 2f, 2f, size))
-        assertOffset(Offset.Zero, zoomedOffset(Offset(300f, 300f), Offset(1f, 1f), Offset.Zero, 2f, 1f, size))
+        assertOffset(Offset(-100f, 0f), zoomedOffset(Offset.Zero, Offset(600f, 1000f), Offset.Zero, 1f, 2f, size, size.toSize()))
+        assertOffset(Offset(500f, 1000f), zoomedOffset(Offset.Zero, Offset(500f, 1000f), Offset(9e5f, 9e5f), 2f, 2f, size, size.toSize()))
+        assertOffset(Offset.Zero, zoomedOffset(Offset(300f, 300f), Offset(1f, 1f), Offset.Zero, 2f, 1f, size, size.toSize()))
+    }
+
+    @Test
+    fun wideImageOnATallScreenIsNotDraggedOffIt() {
+        val size = IntSize(1000, 2000)
+        val image = Size(1600f, 900f)
+        // Fitted to 1000x562.5; at x4 it is 4000x2250.
+        val far = Offset(9e5f, 9e5f)
+        assertOffset(Offset(1500f, 125f), zoomedOffset(Offset.Zero, Offset(500f, 1000f), far, 4f, 4f, size, image))
+        // At x2 it is still lower than the screen: centered vertically.
+        assertOffset(Offset(500f, 0f), zoomedOffset(Offset.Zero, Offset(500f, 1000f), far, 2f, 2f, size, image))
     }
 
     @Test
     fun imageFileNames() {
         assertEquals("abc.jpg", imageFileName("https://images.boosty.to/image/abc?change_time=1"))
         assertEquals("a.png", imageFileName("https://host/a.png#x"))
+        assertEquals("image/png", imageMimeType("https://host/a.png#x"))
+        assertEquals("image/jpeg", imageMimeType("https://host/abc"))
     }
 }

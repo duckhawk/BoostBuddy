@@ -18,10 +18,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -43,6 +46,8 @@ internal fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
     val platformConfiguration = LocalPlatformConfiguration.current
     var zoom by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
+    val painter = rememberImagePainter(url)
+    val imageSize by rememberUpdatedState(painter.intrinsicSize)
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -54,7 +59,7 @@ internal fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
                 .pointerInput(Unit) {
                     detectTransformGestures { centroid, pan, gestureZoom, _ ->
                         val newZoom = (zoom * gestureZoom).coerceIn(1f, MAX_ZOOM)
-                        offset = zoomedOffset(offset, centroid, pan, zoom, newZoom, size)
+                        offset = zoomedOffset(offset, centroid, pan, zoom, newZoom, size, imageSize)
                         zoom = newZoom
                     }
                 }
@@ -62,7 +67,7 @@ internal fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
                     detectTapGestures(
                         onDoubleTap = { tap ->
                             val newZoom = if (zoom > 1f) 1f else DOUBLE_TAP_ZOOM
-                            offset = zoomedOffset(offset, tap, Offset.Zero, zoom, newZoom, size)
+                            offset = zoomedOffset(offset, tap, Offset.Zero, zoom, newZoom, size, imageSize)
                             zoom = newZoom
                         }
                     )
@@ -76,7 +81,7 @@ internal fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
                     translationY = offset.y
                 },
                 contentScale = ContentScale.Fit,
-                painter = rememberImagePainter(url),
+                painter = painter,
                 contentDescription = "Изображение",
             )
             Row(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
@@ -85,7 +90,7 @@ internal fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
                         platformConfiguration.downloadFile(
                             url = url,
                             fileName = imageFileName(url),
-                            mimeType = "image/jpeg",
+                            mimeType = imageMimeType(url),
                             onError = null,
                         )
                     }
@@ -102,7 +107,8 @@ internal fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
 
 /**
  * Offset of the image (scaled around the center of [size]) after a gesture: the point under
- * [centroid] stays under the fingers, and the image edges do not leave the screen edges.
+ * [centroid] stays under the fingers, and the image (fitted into [size]) is not dragged past its
+ * edges; along a side where it is smaller than the screen it stays centered.
  */
 internal fun zoomedOffset(
     offset: Offset,
@@ -111,16 +117,30 @@ internal fun zoomedOffset(
     oldZoom: Float,
     newZoom: Float,
     size: IntSize,
+    imageSize: Size,
 ): Offset {
     val center = Offset(size.width / 2f, size.height / 2f)
     val fromCenter = centroid - center
     val moved = fromCenter - (fromCenter - offset) * (newZoom / oldZoom) + pan
-    val limit = size.toSize() * ((newZoom - 1f) / 2f)
-    return Offset(
-        moved.x.coerceIn(-limit.width, limit.width),
-        moved.y.coerceIn(-limit.height, limit.height),
-    )
+    val fitted = fittedSize(imageSize, size.toSize())
+    val limitX = ((fitted.width * newZoom - size.width) / 2f).coerceAtLeast(0f)
+    val limitY = ((fitted.height * newZoom - size.height) / 2f).coerceAtLeast(0f)
+    return Offset(moved.x.coerceIn(-limitX, limitX), moved.y.coerceIn(-limitY, limitY))
 }
+
+/** What ContentScale.Fit makes of the image; the whole container while the size is unknown. */
+private fun fittedSize(image: Size, container: Size): Size {
+    if (!image.isSpecified || image.minDimension <= 0f) return container
+    return image * minOf(container.width / image.width, container.height / image.height)
+}
+
+internal fun imageMimeType(url: String): String =
+    when (imageFileName(url).substringAfterLast('.').lowercase()) {
+        "png" -> "image/png"
+        "webp" -> "image/webp"
+        "gif" -> "image/gif"
+        else -> "image/jpeg"
+    }
 
 internal fun imageFileName(url: String): String {
     val name = url.substringBefore('?').substringBefore('#').trimEnd('/').substringAfterLast('/')
