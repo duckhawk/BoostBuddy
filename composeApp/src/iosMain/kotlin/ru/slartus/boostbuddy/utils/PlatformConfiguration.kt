@@ -11,6 +11,7 @@ actual open class PlatformConfiguration private constructor() {
     actual val appVersion: String by lazy(LazyThreadSafetyMode.NONE) {
         infoValue(VERSION_KEY) ?: "1.0"
     }
+    actual val isUpdateCheckEnabled: Boolean = true
     actual val isDebug: Boolean by lazy(LazyThreadSafetyMode.NONE) {
         infoValue(CONFIGURATION_KEY)?.startsWith("debug", ignoreCase = true) ?: false
     }

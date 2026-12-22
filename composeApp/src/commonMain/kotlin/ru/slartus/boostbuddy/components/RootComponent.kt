@@ -271,6 +271,7 @@ class RootComponentImpl(
     }
 
     private fun fetchLastReleaseInfo() {
+        if (!platformConfiguration.isUpdateCheckEnabled) return
         fetchVersionJob.cancel()
         fetchVersionJob = scope.launch {
             runCatching {

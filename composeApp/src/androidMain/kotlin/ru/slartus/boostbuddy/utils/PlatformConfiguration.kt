@@ -41,6 +41,7 @@ import java.util.Locale
 actual class PlatformConfiguration(var androidContext: Context, actual val platform: Platform) {
     actual val appVersion: String = BuildConfig.VERSION_NAME
     actual val isDebug: Boolean = BuildConfig.DEBUG
+    actual val isUpdateCheckEnabled: Boolean = BuildConfig.APPLICATION_ID == "ru.slartus.boostbuddy"
 
     actual fun openBrowser(url: String, onError: (() -> Unit)?) {
         val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url))

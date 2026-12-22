@@ -6,6 +6,9 @@ expect class PlatformConfiguration {
     val platform: Platform
     val appVersion: String
     val isDebug: Boolean
+
+    /** False in fork builds: upstream releases would install as a separate app. */
+    val isUpdateCheckEnabled: Boolean
     fun openBrowser(url: String, onError: (() -> Unit)? = null)
     fun installApp(path: Path)
     fun shareText(text: String, onError: (() -> Unit)?)
