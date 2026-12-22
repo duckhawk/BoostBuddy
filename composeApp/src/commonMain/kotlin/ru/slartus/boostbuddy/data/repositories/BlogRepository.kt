@@ -21,6 +21,7 @@ import ru.slartus.boostbuddy.data.repositories.models.mapToContent
 import ru.slartus.boostbuddy.data.repositories.models.mapToUserOrNull
 import ru.slartus.boostbuddy.data.repositories.models.mergeText
 import ru.slartus.boostbuddy.utils.fetchOrError
+import kotlin.coroutines.cancellation.CancellationException
 
 internal class BlogRepository(
     private val boostyApi: BoostyApi,
@@ -85,21 +86,35 @@ internal class BlogRepository(
             )
         }
 
+    /** Blog info with the profile; the subscription levels are optional (empty on failure). */
+    suspend fun fetchProfile(blogUrl: String): Result<Pair<Blog, BlogProfile>> =
+        fetchOrError {
+            val info = boostyApi.blogInfo(blogUrl)
+            val levels = runCatching { boostyApi.subscriptionLevels(blogUrl) }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrNull()
+            info.toBlog() to mapBlogProfile(info, levels)
+        }
+
+    suspend fun follow(blogUrl: String): Result<Unit> =
+        fetchOrError { boostyApi.followBlog(blogUrl) }
+
     suspend fun fetchInfo(blogUrl: String): Result<Blog> =
         fetchOrError {
-            val response: RemoteBlogInfoResponse = boostyApi.blogInfo(blogUrl)
-
-            Blog(
-                title = response.title.orEmpty(),
-                blogUrl = response.blogUrl ?: error("Blog blogUrl is null"),
-                owner = response.owner?.let {
-                    Owner(
-                        name = it.name.orEmpty(),
-                        avatarUrl = it.avatarUrl
-                    )
-                } ?: error("Blog owner is null"),
-            )
+            boostyApi.blogInfo(blogUrl).toBlog()
         }
+
+    private fun RemoteBlogInfoResponse.toBlog(): Blog =
+        Blog(
+            title = title.orEmpty(),
+            blogUrl = blogUrl ?: error("Blog blogUrl is null"),
+            owner = owner?.let {
+                Owner(
+                    name = it.name.orEmpty(),
+                    avatarUrl = it.avatarUrl
+                )
+            } ?: error("Blog owner is null"),
+        )
 }
 
 internal fun RemotePostResponse.Extra.mapToExtraOrNull(): Extra? {

@@ -88,13 +88,20 @@ internal fun PostsView(
 ) {
     FeedBox {
         if (items.isEmpty()) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                header?.invoke()
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Center,
-                ) {
-                    Text(text = "Нет постов")
+            // Lazy so that a tall header (e.g. a blog profile) can still be scrolled.
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                if (header != null) {
+                    item(key = "live_stream_header", contentType = "live_stream_header") {
+                        header()
+                    }
+                }
+                item(key = "empty", contentType = "empty") {
+                    Box(
+                        modifier = Modifier.fillParentMaxWidth().padding(vertical = 32.dp),
+                        contentAlignment = Center,
+                    ) {
+                        Text(text = "Нет постов")
+                    }
                 }
             }
         } else {

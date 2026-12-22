@@ -1,5 +1,6 @@
 package ru.slartus.boostbuddy.ui.screens.blog
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -95,15 +96,27 @@ internal fun BlogScreen(component: BlogComponent) {
                                 )
                             },
                             onBlogClick = {},
-                            header = liveStream?.let { stream ->
-                                {
-                                    LiveStreamCard(
-                                        stream = stream,
-                                        onClick = component::onLiveStreamClicked,
-                                        onLikeClick = component::onLiveStreamLikeClicked,
-                                        onShareClick = component::onLiveStreamShareClicked,
-                                        coverFallbackUrl = state.blog.owner.avatarUrl,
+                            header = {
+                                Column {
+                                    BlogProfileHeader(
+                                        blog = state.blog,
+                                        profile = state.profile,
+                                        subscriptionInProgress = state.subscriptionInProgress,
+                                        subscriptionError = state.subscriptionError,
+                                        onFollowClick = component::onFollowClicked,
+                                        onUnfollowClick = component::onUnfollowClicked,
+                                        onManageSubscriptionClick = component::onManageSubscriptionClicked,
+                                        onLevelClick = component::onSubscriptionLevelClicked,
                                     )
+                                    liveStream?.let { stream ->
+                                        LiveStreamCard(
+                                            stream = stream,
+                                            onClick = component::onLiveStreamClicked,
+                                            onLikeClick = component::onLiveStreamLikeClicked,
+                                            onShareClick = component::onLiveStreamShareClicked,
+                                            coverFallbackUrl = state.blog.owner.avatarUrl,
+                                        )
+                                    }
                                 }
                             },
                         )

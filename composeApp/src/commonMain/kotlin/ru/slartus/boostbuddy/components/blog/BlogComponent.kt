@@ -8,6 +8,7 @@ import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.childSlot
 import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.value.Value
+import kotlin.coroutines.coroutineContext
 import kotlinx.atomicfu.atomic
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.Job
@@ -27,8 +28,12 @@ import ru.slartus.boostbuddy.components.filter.FilterParams
 import ru.slartus.boostbuddy.components.filter.FilterScreenEntryPoint
 import ru.slartus.boostbuddy.data.Inject
 import ru.slartus.boostbuddy.data.repositories.Blog
+import ru.slartus.boostbuddy.data.repositories.BlogProfile
 import ru.slartus.boostbuddy.data.repositories.BlogRepository
+import ru.slartus.boostbuddy.data.repositories.BlogSubscription
 import ru.slartus.boostbuddy.data.repositories.StreamRepository
+import ru.slartus.boostbuddy.data.repositories.SubscribesRepository
+import ru.slartus.boostbuddy.data.repositories.SubscriptionLevel
 import ru.slartus.boostbuddy.data.repositories.models.Content
 import ru.slartus.boostbuddy.data.repositories.models.Extra
 import ru.slartus.boostbuddy.data.repositories.models.LiveStream
@@ -39,7 +44,9 @@ import ru.slartus.boostbuddy.data.repositories.models.Posts
 import ru.slartus.boostbuddy.navigation.NavigationRouter
 import ru.slartus.boostbuddy.navigation.NavigationTree
 import ru.slartus.boostbuddy.navigation.navigateTo
+import ru.slartus.boostbuddy.utils.Platform
 import ru.slartus.boostbuddy.utils.PlatformConfiguration
+import ru.slartus.boostbuddy.utils.messageOrThrow
 
 @Stable
 interface BlogComponent {
@@ -61,6 +68,10 @@ interface BlogComponent {
     fun onFilterClick()
     fun onDialogDismissed()
     fun onSearchQueryChange(query: String)
+    fun onFollowClicked()
+    fun onUnfollowClicked()
+    fun onSubscriptionLevelClicked(level: SubscriptionLevel)
+    fun onManageSubscriptionClicked()
 
     sealed class DialogChild {
         data class Filter(val component: FilterComponent) : DialogChild()
@@ -79,6 +90,7 @@ class BlogComponentImpl(
     private val blogRepository by Inject.lazy<BlogRepository>()
     private val streamRepository by Inject.lazy<StreamRepository>()
     private val navigationRouter by Inject.lazy<NavigationRouter>()
+    private val subscribesRepository by Inject.lazy<SubscribesRepository>()
     private val platformConfiguration by Inject.lazy<PlatformConfiguration>()
     private var liveStreamJob: Job? = null
     private var schedulePollingJob: Job? = null
@@ -137,12 +149,101 @@ class BlogComponentImpl(
         }
     }
 
+    private var profileJob: Job? = null
+
+    /**
+     * The only place that loads the profile: a newer load cancels an older one, so a stale
+     * response can never overwrite a newer state.
+     */
     private fun fetchBlogInfo() {
-        scope.launch {
-            val result = blogRepository.fetchInfo(blog.blogUrl)
-            if (result.isSuccess) {
-                viewState = viewState.copy(blog = result.getOrThrow())
+        if (viewState.subscriptionInProgress) return
+        profileJob?.cancel()
+        profileJob = scope.launch { loadProfile() }
+    }
+
+    private suspend fun loadProfile(): BlogProfile? {
+        val result = blogRepository.fetchProfile(blog.blogUrl)
+        coroutineContext.ensureActive()
+        val (blog, profile) = result.getOrNull() ?: return null
+        val previousKind = viewState.profile?.subscription?.kind
+        viewState = viewState.copy(blog = blog, profile = profile)
+        if (previousKind != null && previousKind != profile.subscription.kind) {
+            onSubscriptionChanged()
+        }
+        return profile
+    }
+
+    override fun onFollowClicked() {
+        if (viewState.profile?.canFollow != true || viewState.subscriptionInProgress) return
+        viewState = viewState.copy(subscriptionInProgress = true, subscriptionError = null)
+        profileJob?.cancel()
+        profileJob = scope.launch {
+            // Follow only if the server still reports no subscription at all: the screen may be
+            // stale (e.g. a paid subscription bought on the site meanwhile).
+            val fresh = loadProfile()
+            val error = when {
+                fresh == null -> "Не удалось проверить подписку"
+                !fresh.canFollow -> null
+                else -> {
+                    val result = blogRepository.follow(blog.blogUrl)
+                    // Reload even on failure: the request may have been applied anyway, and a
+                    // changed subscription refreshes the posts and the subscriptions list.
+                    val reloaded = loadProfile()
+                    if (result.isSuccess && reloaded?.subscription?.kind == fresh.subscription.kind) {
+                        // Followed, but the reload did not show the change (or failed), so it
+                        // did not refresh what depends on the subscription: do it here.
+                        onSubscriptionChanged()
+                    }
+                    when {
+                        result.isFailure -> result.exceptionOrNull()?.messageOrThrow()
+                        reloaded == null -> {
+                            onSubscriptionChanged()
+                            viewState = viewState.copy(
+                                profile = fresh.copy(
+                                    subscription = BlogSubscription(BlogSubscription.Kind.Free, null)
+                                )
+                            )
+                            "Подписка оформлена, но профиль не обновился"
+                        }
+                        else -> null
+                    }
+                }
             }
+            viewState = viewState.copy(subscriptionInProgress = false, subscriptionError = error)
+        }
+    }
+
+    /**
+     * Ending a subscription is left to the site: the same request ends a paid subscription and
+     * the API has no free-only variant, so the app cannot rule that out.
+     */
+    override fun onUnfollowClicked() {
+        openBlogInBrowser()
+    }
+
+    private fun onSubscriptionChanged() {
+        subscribesRepository.notifyChanged()
+        // A subscription may change which posts are accessible.
+        refresh()
+    }
+
+    override fun onSubscriptionLevelClicked(level: SubscriptionLevel) {
+        openBlogInBrowser()
+    }
+
+    override fun onManageSubscriptionClicked() {
+        openBlogInBrowser()
+    }
+
+    /** Paid subscriptions are bought and managed on the site, never in the app. */
+    private fun openBlogInBrowser() {
+        val url = "https://boosty.to/${blog.blogUrl}"
+        val qr = NavigationTree.Qr(title = "Подписка на boosty.to", url = url)
+        when (platformConfiguration.platform) {
+            Platform.Android,
+            Platform.iOS -> platformConfiguration.openBrowser(url) { navigationRouter.navigateTo(qr) }
+
+            Platform.AndroidTV -> navigationRouter.navigateTo(qr)
         }
     }
 
@@ -222,11 +323,13 @@ class BlogComponentImpl(
 
     override fun onRepeatClicked() {
         refresh()
+        fetchBlogInfo()
     }
 
     override fun onPullToRefresh() {
         super.onPullToRefresh()
         fetchLiveStream()
+        fetchBlogInfo()
     }
 
     override fun onLiveStreamClicked() {
