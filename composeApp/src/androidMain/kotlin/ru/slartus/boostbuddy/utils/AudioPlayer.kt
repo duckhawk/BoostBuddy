@@ -34,12 +34,16 @@ actual class AudioPlayer actual constructor(
     /** What to do once connected; only the latest request matters. */
     private var pendingPlay: ((Player) -> Unit)? = null
 
+    /** The latest requested speed; may change while the connection is being made. */
+    private var speed = 1f
+
     actual fun play(track: AudioTrack, startPosition: Int, speed: Float) {
         stopTimer()
+        this.speed = speed
         listener.onStateChanged(AudioPlayerState.Preparing)
         withPlayer { player ->
             player.setMediaItem(track.toMediaItem(), startPosition * 1000L)
-            player.setPlaybackSpeed(speed)
+            player.setPlaybackSpeed(this.speed)
             player.prepare()
             player.play()
         }
@@ -77,6 +81,7 @@ actual class AudioPlayer actual constructor(
     }
 
     actual fun setSpeed(speed: Float) {
+        this.speed = speed
         player?.setPlaybackSpeed(speed)
     }
 
@@ -157,6 +162,16 @@ actual class AudioPlayer actual constructor(
 
                 Player.STATE_IDLE -> Unit
             }
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // isPlaying is false while buffering, so a pause or resume from outside of the app
+            // is not reported by onIsPlayingChanged then.
+            if (!isCurrent || controller.playbackState != Player.STATE_BUFFERING) return
+            listener.onStateChanged(
+                if (playWhenReady) AudioPlayerState.Preparing
+                else AudioPlayerState.Paused(getCurrentPositionSeconds())
+            )
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
