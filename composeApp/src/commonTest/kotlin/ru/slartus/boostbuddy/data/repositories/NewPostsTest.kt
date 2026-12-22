@@ -24,13 +24,27 @@ class NewPostsTest {
     )
 
     @Test
-    fun withoutABaselineNothingIsNew() {
-        assertTrue(findNewPosts(listOf(post("a", 100)), lastSeenAt = 0).isEmpty())
+    fun onlyPostsFromTheStartOnAreNewOldestFirst() {
+        val posts = listOf(post("c", 300), post("b", 200), post("a", 100), post("c", 300))
+        assertEquals(listOf("b", "c"), NewPostsState(since = 200).findNew(posts).map { it.id })
     }
 
     @Test
-    fun newerPostsAreReportedOldestFirst() {
-        val posts = listOf(post("c", 300), post("b", 200), post("a", 100), post("c", 300))
-        assertEquals(listOf("b", "c"), findNewPosts(posts, lastSeenAt = 100).map { it.id })
+    fun seeingANewerPostDoesNotHideAnOlderUnseenOne() {
+        val state = NewPostsState(since = 100).markSeen(listOf(post("newer", 300)))
+        assertEquals(listOf("older"), state.findNew(listOf(post("newer", 300), post("older", 299))).map { it.id })
+    }
+
+    @Test
+    fun postsOfTheSameSecondAreDistinguishedById() {
+        val state = NewPostsState(since = 100).markSeen(listOf(post("a", 200)))
+        assertEquals(listOf("b"), state.findNew(listOf(post("a", 200), post("b", 200))).map { it.id })
+    }
+
+    @Test
+    fun advanceForgetsOnlyOlderPosts() {
+        val state = NewPostsState(since = 100).markSeen(listOf(post("a", 150), post("b", 250))).advance(200)
+        assertEquals(mapOf("b" to 250L), state.seen)
+        assertTrue(state.findNew(listOf(post("a", 150), post("b", 250))).isEmpty())
     }
 }

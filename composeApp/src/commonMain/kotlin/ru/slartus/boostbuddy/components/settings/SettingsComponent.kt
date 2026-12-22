@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.value.Value
 import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
 import ru.slartus.boostbuddy.components.BaseComponent
 import ru.slartus.boostbuddy.data.Inject
 import ru.slartus.boostbuddy.data.analytic.analytics
@@ -65,9 +66,9 @@ internal class SettingsComponentImpl(
     }
 
     override fun onNotifyNewPostsClicked(value: Boolean) {
-        // Start from the posts available now, not from when it was last enabled.
-        newPostsTracker.reset()
         scope.launch {
+            // Only posts published from now on, not since it was last enabled.
+            if (value) newPostsTracker.start(Clock.System.now().epochSeconds) else newPostsTracker.reset()
             settingsRepository.setNotifyNewPosts(value)
         }
     }

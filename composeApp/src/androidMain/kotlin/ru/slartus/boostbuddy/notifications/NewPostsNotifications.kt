@@ -12,6 +12,7 @@ import ru.slartus.boostbuddy.R
 import ru.slartus.boostbuddy.data.repositories.Blog
 import ru.slartus.boostbuddy.data.repositories.Owner
 import ru.slartus.boostbuddy.data.repositories.models.Post
+import ru.slartus.boostbuddy.playback.appPendingIntent
 
 internal object NewPostsNotifications {
     private const val CHANNEL_ID = "new_posts"
@@ -47,13 +48,16 @@ internal object NewPostsNotifications {
                     .build()
             )
         }
-        if (posts.size > 1) {
-            manager.notify(
-                SUMMARY_TAG,
-                NOTIFICATION_ID,
-                builder(context).setContentTitle("Новые посты").setGroupSummary(true).build()
-            )
-        }
+        // Always posted: earlier checks may have left notifications of the same group.
+        manager.notify(
+            SUMMARY_TAG,
+            NOTIFICATION_ID,
+            builder(context)
+                .setContentTitle("Новые посты")
+                .setGroupSummary(true)
+                .setContentIntent(context.appPendingIntent())
+                .build()
+        )
     }
 
     /** The blog from a notification tap, or null for any other intent. */
@@ -73,6 +77,7 @@ internal object NewPostsNotifications {
         NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher)
             .setGroup(GROUP)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setAutoCancel(true)
 
     private fun openBlogIntent(context: Context, post: Post): PendingIntent =

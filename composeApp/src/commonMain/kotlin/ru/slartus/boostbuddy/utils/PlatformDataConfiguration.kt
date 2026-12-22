@@ -93,7 +93,10 @@ object PlatformDataConfiguration {
             bindSingleton { GlobalExceptionHandlersChain() }
             bindSingleton { platformConfiguration }
             bindSingleton {
-                NewPostsTracker(SettingsFactory(platformConfiguration = instance()).createHistory())
+                NewPostsTracker(
+                    settings = SettingsFactory(platformConfiguration = instance()).createHistory(),
+                    json = instance(),
+                )
             }
             bindSingleton {
                 AudioProgressRepository(

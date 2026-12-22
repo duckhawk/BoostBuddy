@@ -444,8 +444,8 @@ class RootComponentImpl(
         postLikesStore.reset()
         watchHistoryRepository.clear()
         audioPlayerHolder.reset()
-        newPostsTracker.reset()
         scope.launch {
+            newPostsTracker.reset()
             settingsRepository.putAccessToken(null)
             settingsRepository.putRefreshToken(null)
             settingsRepository.putTokenExpiresAt(null)
@@ -491,7 +491,15 @@ class RootComponentImpl(
 
     override fun onOpenBlog(blog: Blog) {
         scope.launch {
-            if (settingsRepository.getAccessToken().isNullOrEmpty()) return@launch
+            if (settingsRepository.getAccessToken().isNullOrEmpty() || settingsRepository.hasPendingSession()) {
+                return@launch
+            }
+            // Never cover a login or a session transfer: the token may be not confirmed yet.
+            val isSessionChanging = stack.value.items.any {
+                it.configuration == Config.Auth || it.configuration == Config.QrLogin ||
+                    it.configuration is Config.PairSend
+            }
+            if (isSessionChanging) return@launch
             val active = stack.value.active.configuration
             if (active is Config.BlogConfig && active.blog.blogUrl == blog.blogUrl) return@launch
             navigation.push(Config.BlogConfig(blog = blog))

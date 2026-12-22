@@ -59,7 +59,7 @@ class FeedComponentImpl(
 
     override suspend fun fetch(offset: String?): Result<Posts> =
         feedRepository.getData(offset, viewState.filter, viewState.searchQuery).onSuccess {
-            if (viewState.searchQuery.isEmpty()) newPostsTracker.markSeen(it.items)
+            newPostsTracker.markSeen(it.items)
         }
 
     override fun onProgressStateChanged(progressState: ProgressState) {
