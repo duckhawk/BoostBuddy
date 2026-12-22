@@ -67,6 +67,7 @@ import ru.slartus.boostbuddy.data.pairing.PairingTarget
 import ru.slartus.boostbuddy.data.repositories.AppSettings
 import ru.slartus.boostbuddy.data.repositories.Blog
 import ru.slartus.boostbuddy.data.repositories.GithubRepository
+import ru.slartus.boostbuddy.data.repositories.NewPostsTracker
 import ru.slartus.boostbuddy.data.repositories.PostLikesStore
 import ru.slartus.boostbuddy.data.repositories.ReleaseInfo
 import ru.slartus.boostbuddy.data.repositories.SettingsRepository
@@ -107,6 +108,9 @@ interface RootComponent : AppComponent<RootViewAction> {
     fun onDialogDismissed()
     fun onDonateClick()
     fun onDeepLink(url: String)
+
+    /** Opens an author's blog, e.g. from a new post notification. */
+    fun onOpenBlog(blog: Blog)
 
     sealed class Child {
         class AuthChild(val component: AuthComponent) : Child()
@@ -157,6 +161,7 @@ class RootComponentImpl(
     private val postLikesStore by Inject.lazy<PostLikesStore>()
     private val watchHistoryRepository by Inject.lazy<WatchHistoryRepository>()
     private val audioPlayerHolder by Inject.lazy<AudioPlayerHolder>()
+    private val newPostsTracker by Inject.lazy<NewPostsTracker>()
     private val githubRepository by Inject.lazy<GithubRepository>()
     private val platformConfiguration by Inject.lazy<PlatformConfiguration>()
     private val permissions by Inject.lazy<Permissions>()
@@ -439,6 +444,7 @@ class RootComponentImpl(
         postLikesStore.reset()
         watchHistoryRepository.clear()
         audioPlayerHolder.reset()
+        newPostsTracker.reset()
         scope.launch {
             settingsRepository.putAccessToken(null)
             settingsRepository.putRefreshToken(null)
@@ -481,6 +487,15 @@ class RootComponentImpl(
             onTransferred = { navigation.replaceAll(Config.Auth) },
             onCancelled = { navigation.popWhile { it == config } },
         )
+    }
+
+    override fun onOpenBlog(blog: Blog) {
+        scope.launch {
+            if (settingsRepository.getAccessToken().isNullOrEmpty()) return@launch
+            val active = stack.value.active.configuration
+            if (active is Config.BlogConfig && active.blog.blogUrl == blog.blogUrl) return@launch
+            navigation.push(Config.BlogConfig(blog = blog))
+        }
     }
 
     override fun onDeepLink(url: String) {

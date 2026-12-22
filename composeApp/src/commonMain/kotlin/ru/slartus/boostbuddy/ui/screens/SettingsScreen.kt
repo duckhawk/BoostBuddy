@@ -40,6 +40,13 @@ internal fun SettingsScreen(component: SettingsComponent) {
                         component.onBackgroundPlaybackClicked(newCheckedState)
                     }
                 )
+                CheckboxListItem(
+                    text = "Уведомлять о новых постах",
+                    checked = state.appSettings.notifyNewPosts,
+                    onCheckedChange = { newCheckedState ->
+                        component.onNotifyNewPostsClicked(newCheckedState)
+                    }
+                )
             }
             IconTextListItem(
                 icon = Icons.Default.AttachMoney,

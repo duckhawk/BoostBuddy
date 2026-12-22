@@ -20,6 +20,10 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.LifecycleOwner
 import com.arkivanov.decompose.defaultComponentContext
 import io.appmetrica.analytics.AppMetrica
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import ru.slartus.boostbuddy.components.RootComponent
 import ru.slartus.boostbuddy.components.RootComponentImpl
 import ru.slartus.boostbuddy.data.Inject
@@ -30,6 +34,9 @@ import ru.slartus.boostbuddy.data.pairing.AndroidLanAddressResolver
 import ru.slartus.boostbuddy.data.pairing.CioPairingReceiver
 import ru.slartus.boostbuddy.data.pairing.CioPairingSender
 import ru.slartus.boostbuddy.data.pairing.PairingLink
+import ru.slartus.boostbuddy.data.repositories.SettingsRepository
+import ru.slartus.boostbuddy.notifications.NewPostsNotifications
+import ru.slartus.boostbuddy.notifications.NewPostsWorker
 import ru.slartus.boostbuddy.ui.common.LocalPlatformConfiguration
 import ru.slartus.boostbuddy.ui.screens.RootScreen
 import ru.slartus.boostbuddy.utils.GlobalExceptionHandlersChain
@@ -68,6 +75,16 @@ class AndroidApp : Application() {
                 lanAddress = AndroidLanAddressResolver(this)::resolve,
                 monotonicClock = SystemClock::elapsedRealtime,
             )
+        }
+        if (getPlatform() == Platform.Android) scheduleNewPostsCheck()
+    }
+
+    private fun scheduleNewPostsCheck() {
+        Inject.instance<CoroutineScope>().launch {
+            Inject.instance<SettingsRepository>().appSettingsFlow
+                .map { it.notifyNewPosts }
+                .distinctUntilChanged()
+                .collect { NewPostsWorker.setEnabled(this@AndroidApp, it) }
         }
     }
 
@@ -123,12 +140,19 @@ open class BaseComponentActivity : ComponentActivity() {
             }
         }
         consumeDeepLink(intent, handle = savedInstanceState == null)
+        if (savedInstanceState == null) consumeOpenBlog(intent)
         if (analyticsEnabled) AppMetrica.reportAppOpen(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         consumeDeepLink(intent, handle = true)
+        consumeOpenBlog(intent)
+    }
+
+    private fun consumeOpenBlog(intent: Intent) {
+        val launchedFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        if (!launchedFromHistory) NewPostsNotifications.blogFrom(intent)?.let(root::onOpenBlog)
     }
 
     private fun requestNotificationPermission() {

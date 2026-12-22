@@ -9,6 +9,7 @@ import ru.slartus.boostbuddy.data.Inject
 import ru.slartus.boostbuddy.data.analytic.analytics
 import ru.slartus.boostbuddy.data.log.logger
 import ru.slartus.boostbuddy.data.repositories.AppSettings
+import ru.slartus.boostbuddy.data.repositories.NewPostsTracker
 import ru.slartus.boostbuddy.data.repositories.SettingsRepository
 import ru.slartus.boostbuddy.navigation.NavigationRouter
 import ru.slartus.boostbuddy.navigation.NavigationTree
@@ -22,6 +23,7 @@ interface SettingsComponent {
     val viewStates: Value<SettingsViewState>
     fun onUseSystemPlayerClicked(value: Boolean)
     fun onBackgroundPlaybackClicked(value: Boolean)
+    fun onNotifyNewPostsClicked(value: Boolean)
     fun onDebugLogClicked(value: Boolean)
     fun onDonateClicked()
     fun onVersionClicked()
@@ -39,6 +41,7 @@ internal class SettingsComponentImpl(
 ) : BaseComponent<SettingsViewState, Any>(componentContext, SettingsViewState(AppSettings.Default)),
     SettingsComponent {
     private val settingsRepository by Inject.lazy<SettingsRepository>()
+    private val newPostsTracker by Inject.lazy<NewPostsTracker>()
     private val platformConfiguration by Inject.lazy<PlatformConfiguration>()
     private val bufferLoggingTracker by Inject.lazy<BufferLoggingTracker>()
     private val navigationRouter by Inject.lazy<NavigationRouter>()
@@ -58,6 +61,14 @@ internal class SettingsComponentImpl(
     override fun onUseSystemPlayerClicked(value: Boolean) {
         scope.launch {
             settingsRepository.setUseSystemVideoPlayer(value)
+        }
+    }
+
+    override fun onNotifyNewPostsClicked(value: Boolean) {
+        // Start from the posts available now, not from when it was last enabled.
+        newPostsTracker.reset()
+        scope.launch {
+            settingsRepository.setNotifyNewPosts(value)
         }
     }
 

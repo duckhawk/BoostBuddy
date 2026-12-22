@@ -8,6 +8,7 @@ import ru.slartus.boostbuddy.components.common.ProgressState
 import ru.slartus.boostbuddy.components.filter.Filter
 import ru.slartus.boostbuddy.data.Inject
 import ru.slartus.boostbuddy.data.repositories.FeedRepository
+import ru.slartus.boostbuddy.data.repositories.NewPostsTracker
 import ru.slartus.boostbuddy.data.repositories.SettingsRepository
 import ru.slartus.boostbuddy.data.repositories.models.Content
 import ru.slartus.boostbuddy.data.repositories.models.Extra
@@ -44,6 +45,7 @@ class FeedComponentImpl(
 ), FeedComponent {
     private val feedRepository by Inject.lazy<FeedRepository>()
     private val settings by Inject.lazy<SettingsRepository>()
+    private val newPostsTracker by Inject.lazy<NewPostsTracker>()
     override val extra: Extra?
         get() = viewState.extra
     override val viewStateItems: List<FeedPostItem> get() = viewState.items
@@ -56,7 +58,9 @@ class FeedComponentImpl(
     }
 
     override suspend fun fetch(offset: String?): Result<Posts> =
-        feedRepository.getData(offset, viewState.filter, viewState.searchQuery)
+        feedRepository.getData(offset, viewState.filter, viewState.searchQuery).onSuccess {
+            if (viewState.searchQuery.isEmpty()) newPostsTracker.markSeen(it.items)
+        }
 
     override fun onProgressStateChanged(progressState: ProgressState) {
         viewState = viewState.copy(progressState = progressState)

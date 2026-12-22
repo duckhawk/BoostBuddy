@@ -68,6 +68,10 @@ internal class SettingsRepository(
             settings.getBooleanFlow(BACKGROUND_PLAYBACK_KEY, false)
         ) { appSettings, backgroundPlayback ->
             appSettings.copy(backgroundPlayback = backgroundPlayback)
+        }.combine(
+            settings.getBooleanFlow(NOTIFY_NEW_POSTS_KEY, false)
+        ) { appSettings, notifyNewPosts ->
+            appSettings.copy(notifyNewPosts = notifyNewPosts)
         }
 
     suspend fun getSettings(): AppSettings = withContext(Dispatchers.IO) {
@@ -83,6 +87,7 @@ internal class SettingsRepository(
             ),
             videoScaleMode = settings.getStringOrNull(VIDEO_SCALE_MODE_KEY).toVideoScaleMode(),
             backgroundPlayback = settings.getBoolean(BACKGROUND_PLAYBACK_KEY, false),
+            notifyNewPosts = settings.getBoolean(NOTIFY_NEW_POSTS_KEY, false),
         )
     }
 
@@ -108,6 +113,10 @@ internal class SettingsRepository(
 
     suspend fun setVideoScaleMode(value: VideoScaleMode) = withContext(Dispatchers.IO) {
         putString(VIDEO_SCALE_MODE_KEY, value.name)
+    }
+
+    suspend fun setNotifyNewPosts(value: Boolean) = withContext(Dispatchers.IO) {
+        putBoolean(NOTIFY_NEW_POSTS_KEY, value)
     }
 
     suspend fun setBackgroundPlayback(value: Boolean) = withContext(Dispatchers.IO) {
@@ -412,6 +421,7 @@ internal class SettingsRepository(
         private const val DEFAULT_PLAYBACK_SPEED = 1f
         private const val VIDEO_SCALE_MODE_KEY = "video_scale_mode"
         private const val BACKGROUND_PLAYBACK_KEY = "background_playback"
+        private const val NOTIFY_NEW_POSTS_KEY = "notify_new_posts"
     }
 }
 
@@ -429,6 +439,7 @@ data class AppSettings(
     val preferredPlaybackSpeed: Float,
     val videoScaleMode: VideoScaleMode,
     val backgroundPlayback: Boolean = false,
+    val notifyNewPosts: Boolean = false,
 ) {
     companion object {
         val Default: AppSettings = AppSettings(
