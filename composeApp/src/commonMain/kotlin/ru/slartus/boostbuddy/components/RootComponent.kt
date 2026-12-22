@@ -82,6 +82,7 @@ import ru.slartus.boostbuddy.navigation.ScreenAction
 import ru.slartus.boostbuddy.navigation.persistableStack
 import ru.slartus.boostbuddy.navigation.navigateTo
 import ru.slartus.boostbuddy.utils.Permission
+import ru.slartus.boostbuddy.utils.AudioPlayerHolder
 import ru.slartus.boostbuddy.utils.Permissions
 import ru.slartus.boostbuddy.utils.Platform
 import ru.slartus.boostbuddy.utils.PlatformConfiguration
@@ -155,6 +156,7 @@ class RootComponentImpl(
     private val settingsRepository by Inject.lazy<SettingsRepository>()
     private val postLikesStore by Inject.lazy<PostLikesStore>()
     private val watchHistoryRepository by Inject.lazy<WatchHistoryRepository>()
+    private val audioPlayerHolder by Inject.lazy<AudioPlayerHolder>()
     private val githubRepository by Inject.lazy<GithubRepository>()
     private val platformConfiguration by Inject.lazy<PlatformConfiguration>()
     private val permissions by Inject.lazy<Permissions>()
@@ -436,6 +438,7 @@ class RootComponentImpl(
     private fun logout() {
         postLikesStore.reset()
         watchHistoryRepository.clear()
+        audioPlayerHolder.reset()
         scope.launch {
             settingsRepository.putAccessToken(null)
             settingsRepository.putRefreshToken(null)

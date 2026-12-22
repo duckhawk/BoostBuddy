@@ -7,12 +7,22 @@ expect class AudioPlayer(
     coroutineScope: CoroutineScope,
     listener: AudioPlayerStateListener
 ) {
-    fun play(url: String)
+    /** Starts [track] from [startPosition] seconds at [speed]. */
+    fun play(track: AudioTrack, startPosition: Int, speed: Float)
     fun pause()
     fun resume()
     fun release()
     fun seekTo(position: Int)
+    fun setSpeed(speed: Float)
 }
+
+/** @property key stable id of the track; [url] is signed and changes over time. */
+data class AudioTrack(
+    val key: String,
+    val url: String,
+    val title: String,
+    val artist: String? = null,
+)
 
 interface AudioPlayerStateListener {
     fun onStateChanged(state: AudioPlayerState)

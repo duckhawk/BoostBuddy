@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,12 +40,14 @@ import ru.slartus.boostbuddy.ui.common.LocalPlatformConfiguration
 import ru.slartus.boostbuddy.ui.common.VerticalSpacer
 import ru.slartus.boostbuddy.utils.AudioPlayerHolder
 import ru.slartus.boostbuddy.utils.AudioPlayerState
+import ru.slartus.boostbuddy.utils.AudioTrack
 
 
 @Composable
 internal fun PostDataAudioFileView(
     signedQuery: String,
-    postData: Content.AudioFile
+    postData: Content.AudioFile,
+    authorName: String? = null,
 ) {
     val holder = Inject.instance<AudioPlayerHolder>()
     val platformConfiguration = LocalPlatformConfiguration.current
@@ -53,16 +56,25 @@ internal fun PostDataAudioFileView(
     val playbackState by holder.state.collectAsState()
     val isCurrentTrack = playbackState.trackKey == trackKey
     val playerState: AudioPlayerState = if (isCurrentTrack) playbackState.state else AudioPlayerState.Idle
-    var lastKnownPosition by remember(trackKey) { mutableFloatStateOf(0f) }
+    val track = AudioTrack(
+        key = trackKey,
+        url = postData.url + signedQuery,
+        title = postData.title,
+        artist = authorName,
+    )
+    var lastKnownPosition by remember(trackKey) {
+        mutableFloatStateOf(holder.startPosition(trackKey).toFloat())
+    }
     val position: Float = when (val s = playerState) {
         is AudioPlayerState.Playing -> s.position.toFloat().also { lastKnownPosition = it }
         is AudioPlayerState.Paused -> s.position.toFloat().also { lastKnownPosition = it }
 
         AudioPlayerState.Preparing,
         AudioPlayerState.Prepared,
-        AudioPlayerState.Starting -> if (isCurrentTrack) lastKnownPosition else 0f
+        AudioPlayerState.Starting -> lastKnownPosition
 
-        else -> 0f
+        AudioPlayerState.Completed -> 0f
+        else -> holder.startPosition(trackKey).toFloat()
     }
     Column(
         Modifier
@@ -112,12 +124,12 @@ internal fun PostDataAudioFileView(
                         AudioPlayerState.Idle,
                         AudioPlayerState.Completed,
                         AudioPlayerState.Stopped -> {
-                            lastKnownPosition = 0f
-                            holder.play(trackKey, postData.url + signedQuery)
+                            lastKnownPosition = holder.startPosition(trackKey).toFloat()
+                            holder.play(track)
                         }
 
                         AudioPlayerState.Error ->
-                            holder.play(trackKey, postData.url + signedQuery)
+                            holder.play(track)
 
                         is AudioPlayerState.Paused -> holder.resume(trackKey)
 
@@ -162,7 +174,7 @@ internal fun PostDataAudioFileView(
             if (duration != null) {
                 HorizontalSpacer(4.dp)
                 Slider(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                     value = position,
                     valueRange = 0f..duration.toFloat(),
                     onValueChange = {
@@ -170,6 +182,9 @@ internal fun PostDataAudioFileView(
                             holder.seekTo(trackKey, it.toInt())
                     }
                 )
+            }
+            TextButton(onClick = holder::nextSpeed) {
+                Text(text = "${playbackState.speed.toString().removeSuffix(".0")}×")
             }
         }
     }

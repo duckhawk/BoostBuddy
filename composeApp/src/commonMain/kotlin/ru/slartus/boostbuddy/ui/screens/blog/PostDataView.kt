@@ -51,7 +51,8 @@ import ru.slartus.boostbuddy.utils.Platform
 internal fun ContentView(
     signedQuery: String,
     postData: Content,
-    onVideoClick: (okVideoData: Content.OkVideo) -> Unit
+    onVideoClick: (okVideoData: Content.OkVideo) -> Unit,
+    authorName: String? = null,
 ) {
     val platformConfiguration = LocalPlatformConfiguration.current
     var qrDialogData by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -74,7 +75,7 @@ internal fun ContentView(
         is Content.OkVideo -> FocusableBox { PostDataOkVideoView(postData, onVideoClick) }
         is Content.Image -> FocusableBox { PostDataImageView(postData) }
         is Content.Video -> FocusableBox { PostDataVideoView(postData, openUrl) }
-        is Content.AudioFile -> PostDataAudioFileView(signedQuery, postData)
+        is Content.AudioFile -> PostDataAudioFileView(signedQuery, postData, authorName)
         is Content.AnnotatedText -> FocusableBox { AnnotatedTextView(postData, openUrl) }
         is Content.File -> PostDataFileView(signedQuery, postData, openUrl)
     }

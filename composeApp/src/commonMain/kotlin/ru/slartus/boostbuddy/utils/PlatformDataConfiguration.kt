@@ -34,6 +34,7 @@ import ru.slartus.boostbuddy.data.log.logger
 import ru.slartus.boostbuddy.data.pairing.PairingReceiver
 import ru.slartus.boostbuddy.data.pairing.PairingSender
 import ru.slartus.boostbuddy.data.repositories.AppSettings
+import ru.slartus.boostbuddy.data.repositories.AudioProgressRepository
 import ru.slartus.boostbuddy.data.repositories.BlogRepository
 import ru.slartus.boostbuddy.data.repositories.EventsRepository
 import ru.slartus.boostbuddy.data.repositories.FeedRepository
@@ -90,7 +91,15 @@ object PlatformDataConfiguration {
             }
             bindSingleton { GlobalExceptionHandlersChain() }
             bindSingleton { platformConfiguration }
-            bindSingleton { AudioPlayerHolder(platformConfiguration = instance()) }
+            bindSingleton {
+                AudioProgressRepository(
+                    settings = SettingsFactory(platformConfiguration = instance()).createHistory(),
+                    json = instance(),
+                )
+            }
+            bindSingleton {
+                AudioPlayerHolder(platformConfiguration = instance(), progressRepository = instance())
+            }
             bindSingleton { NavigationRouterImpl() }
             bindSingleton { Permissions(platformConfiguration = instance()) }
             bindSingleton { SettingsFactory(platformConfiguration = instance()).createDefault() }

@@ -220,7 +220,7 @@ internal fun PostView(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 post.data.forEach { postData ->
-                    ContentView(post.signedQuery, postData, onVideoClick)
+                    ContentView(post.signedQuery, postData, onVideoClick, post.user.name)
                 }
             }
         }
@@ -230,7 +230,7 @@ internal fun PostView(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 post.teaser.forEach { postData ->
-                    ContentView(post.signedQuery, postData, onVideoClick)
+                    ContentView(post.signedQuery, postData, onVideoClick, post.user.name)
                 }
             }
         }

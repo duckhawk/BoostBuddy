@@ -7,7 +7,7 @@ actual class AudioPlayer actual constructor(
     coroutineScope: CoroutineScope,
     listener: AudioPlayerStateListener
 ){
-    actual fun play(url: String) {
+    actual fun play(track: AudioTrack, startPosition: Int, speed: Float) {
 
     }
 
@@ -24,5 +24,8 @@ actual class AudioPlayer actual constructor(
     }
 
     actual fun seekTo(position: Int) {
+    }
+
+    actual fun setSpeed(speed: Float) {
     }
 }

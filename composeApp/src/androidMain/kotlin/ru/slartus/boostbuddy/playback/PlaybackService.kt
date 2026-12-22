@@ -53,26 +53,9 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         val player = buildVideoPlayer(this)
 
-        val builder = MediaSession.Builder(this, LiveSeekRestrictingPlayer(player))
-        launchIntent()?.let { launchIntent ->
-            builder.setSessionActivity(
-                PendingIntent.getActivity(
-                    this,
-                    0,
-                    launchIntent,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                )
-            )
-        }
-        mediaSession = builder.build()
-    }
-
-    /** The TV build is opened from the leanback launcher, i.e. TvAppActivity. */
-    private fun launchIntent(): Intent? {
-        val isTv = packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION) ||
-            packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
-        return (if (isTv) packageManager.getLeanbackLaunchIntentForPackage(packageName) else null)
-            ?: packageManager.getLaunchIntentForPackage(packageName)
+        mediaSession = MediaSession.Builder(this, LiveSeekRestrictingPlayer(player))
+            .apply { appPendingIntent()?.let(::setSessionActivity) }
+            .build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
@@ -104,6 +87,21 @@ class PlaybackService : MediaSessionService() {
             context.stopService(Intent(context, PlaybackService::class.java))
         }
     }
+}
+
+/** Opens the app; the TV build is opened from the leanback launcher, i.e. TvAppActivity. */
+internal fun Context.appPendingIntent(): PendingIntent? {
+    val isTv = packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION) ||
+        packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    val intent = (if (isTv) packageManager.getLeanbackLaunchIntentForPackage(packageName) else null)
+        ?: packageManager.getLaunchIntentForPackage(packageName)
+        ?: return null
+    return PendingIntent.getActivity(
+        this,
+        0,
+        intent,
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
 }
 
 /**
