@@ -11,11 +11,13 @@ import ru.slartus.boostbuddy.data.repositories.PostLikesStore
 import ru.slartus.boostbuddy.data.repositories.PostRepository
 import ru.slartus.boostbuddy.data.repositories.SettingsRepository
 import ru.slartus.boostbuddy.data.repositories.comments.CommentsRepository
+import ru.slartus.boostbuddy.data.repositories.comments.models.Comment
 import ru.slartus.boostbuddy.data.repositories.comments.models.Comments
 import ru.slartus.boostbuddy.data.repositories.models.Content
 import ru.slartus.boostbuddy.data.repositories.models.Poll
 import ru.slartus.boostbuddy.data.repositories.models.PollOption
 import ru.slartus.boostbuddy.data.repositories.models.Post
+import ru.slartus.boostbuddy.data.repositories.models.canComment
 import ru.slartus.boostbuddy.navigation.NavigationRouter
 import ru.slartus.boostbuddy.navigation.NavigationTree
 import ru.slartus.boostbuddy.navigation.navigateTo
@@ -32,6 +34,10 @@ interface PostComponent {
     fun onVoteClicked(poll: Poll)
     fun onDeleteVoteClicked(poll: Poll)
     fun onLikeClicked()
+    fun onCommentTextChanged(text: String)
+    fun onReplyClicked(comment: Comment)
+    fun onCancelReplyClicked()
+    fun onSendCommentClicked()
 
     val viewStates: Value<PostViewState>
     val onBackClicked: () -> Unit
@@ -225,9 +231,66 @@ class PostComponentImpl(
         likesStore.toggle(viewState.post)
     }
 
+    override fun onCommentTextChanged(text: String) {
+        updateForm { if (it.isSending) it else it.copy(text = text, error = null) }
+    }
+
+    override fun onReplyClicked(comment: Comment) {
+        updateForm { if (it.isSending) it else it.copy(replyTo = comment, error = null) }
+    }
+
+    override fun onCancelReplyClicked() {
+        updateForm { if (it.isSending) it else it.copy(replyTo = null) }
+    }
+
+    override fun onSendCommentClicked() {
+        val form = viewState.commentForm
+        if (!form.canSend || !viewState.post.canComment) return
+        updateForm { it.copy(isSending = true, error = null) }
+        scope.launch {
+            commentsRepository.createComment(
+                url = blogUrl,
+                postId = post.id,
+                text = form.text,
+                replyTo = form.replyTo?.intId,
+            ).onSuccess { comment ->
+                addComment(comment, form.replyTo)
+            }.onFailure { error ->
+                // The text is kept, so nothing typed is lost.
+                updateForm { it.copy(isSending = false) }
+                val message = error.messageOrThrow()
+                updateForm { it.copy(error = "Не удалось отправить: $message") }
+            }
+        }
+    }
+
+    private fun addComment(comment: Comment, replyTo: Comment?) {
+        val count = viewState.post.count
+        viewState = viewState.copy(
+            post = viewState.post.copy(count = count.copy(comments = count.comments + 1)),
+            items = viewState.items.withComment(comment, replyTo).toImmutableList(),
+            commentForm = CommentForm(
+                lastSentId = if (replyTo == null) comment.id else viewState.commentForm.lastSentId
+            ),
+        )
+    }
+
+    private fun updateForm(transform: (CommentForm) -> CommentForm) {
+        viewState = viewState.copy(commentForm = transform(viewState.commentForm))
+    }
+
     private fun replacePoll(newPoll: Poll) {
         viewState = viewState.copy(
             post = viewState.post.copy(poll = newPoll)
         )
     }
 }
+
+/** The list is oldest first, so a new comment goes last; a reply goes last in its thread. */
+internal fun List<PostViewItem>.withComment(comment: Comment, replyTo: Comment?): List<PostViewItem> =
+    if (replyTo == null) this + PostViewItem.CommentItem(comment)
+    else map { item ->
+        if (item !is PostViewItem.CommentItem || item.comment.id != replyTo.id) return@map item
+        val replies = item.comment.replies
+        item.copy(comment = item.comment.copy(replies = replies.copy(comments = replies.comments + comment)))
+    }

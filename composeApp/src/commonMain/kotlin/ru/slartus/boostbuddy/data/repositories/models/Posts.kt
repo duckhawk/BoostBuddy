@@ -39,6 +39,7 @@ data class Post(
     /** The current user put the "heart" reaction, which is what [PostCount.likes] counts. */
     val isLiked: Boolean = false,
     val reactionsDisabled: Boolean = false,
+    val isCommentsDenied: Boolean = false,
 ) {
     val publishedAtString: String get() = dateTimeFromUnix(publishedAt).toHumanString()
 }
@@ -81,6 +82,8 @@ fun Post.withLiked(liked: Boolean): Post {
 
 /** Reactions can only be left on posts the user has access to and where they are enabled. */
 val Post.canLike: Boolean get() = hasAccess && !reactionsDisabled
+
+val Post.canComment: Boolean get() = hasAccess && !isCommentsDenied
 @Serializable
 data class PostDataTextContent(
     val text: String,

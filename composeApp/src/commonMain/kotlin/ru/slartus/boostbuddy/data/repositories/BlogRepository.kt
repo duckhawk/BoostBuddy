@@ -146,6 +146,7 @@ internal fun RemotePostResponse.Post.mapToPostOrNull(): Post? {
         },
         isLiked = reacted?.actor?.let { it == LIKE_REACTION } ?: (isLiked == true),
         reactionsDisabled = reactionsDisabled == true,
+        isCommentsDenied = isCommentsDenied == true,
     )
 }
 

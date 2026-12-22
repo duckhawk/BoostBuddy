@@ -32,6 +32,7 @@ internal data class RemotePostResponse(
         val isLiked: Boolean? = null,
         val reacted: Reacted? = null,
         val reactionsDisabled: Boolean? = null,
+        val isCommentsDenied: Boolean? = null,
     )
 
     /** The current user's reaction; absent when they have not reacted. */

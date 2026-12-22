@@ -228,6 +228,19 @@ internal class BoostyApi(
             parameter("parent_id", parentCommentId)
     }
 
+    /** [data] is a JSON array of content blocks; [replyId] is intId of a top-level comment. */
+    suspend fun createComment(
+        blog: String,
+        postId: String,
+        data: String,
+        replyId: Int?,
+    ): HttpResponse = httpClient.post("v1/blog/$blog/post/$postId/comment/") {
+        setBody(FormDataContent(Parameters.build {
+            append("data", data)
+            if (replyId != null) append("reply_id", replyId.toString())
+        }))
+    }
+
     suspend fun putVideoTimeCode(
         videoId: String,
         timeCode: Long
