@@ -73,6 +73,7 @@ fun RootScreen(component: RootComponent, modifier: Modifier = Modifier) {
                     is RootComponent.Child.PostChild -> PostScreen(child.component)
                     is RootComponent.Child.QrLoginChild -> QrLoginScreen(child.component)
                     is RootComponent.Child.PairSendChild -> PairSendScreen(child.component)
+                    is RootComponent.Child.BookmarksChild -> BookmarksScreen(child.component)
                     is RootComponent.Child.HistoryChild -> HistoryScreen(child.component)
                 }
             }

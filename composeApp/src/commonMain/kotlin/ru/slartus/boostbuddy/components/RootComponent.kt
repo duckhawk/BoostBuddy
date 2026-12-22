@@ -35,6 +35,8 @@ import ru.slartus.boostbuddy.components.blog.BlogComponent
 import ru.slartus.boostbuddy.components.blog.BlogComponentImpl
 import ru.slartus.boostbuddy.components.blog.VideoTypeComponent
 import ru.slartus.boostbuddy.components.blog.VideoTypeComponentImpl
+import ru.slartus.boostbuddy.components.bookmarks.BookmarksComponent
+import ru.slartus.boostbuddy.components.bookmarks.BookmarksComponentImpl
 import ru.slartus.boostbuddy.components.filter.FilterComponent
 import ru.slartus.boostbuddy.components.filter.FilterComponentImpl
 import ru.slartus.boostbuddy.components.filter.FilterParams
@@ -123,6 +125,7 @@ interface RootComponent : AppComponent<RootViewAction> {
         class QrLoginChild(val component: QrLoginComponent) : Child()
         class PairSendChild(val component: PairSendComponent) : Child()
         class HistoryChild(val component: HistoryComponent) : Child()
+        class BookmarksChild(val component: BookmarksComponent) : Child()
     }
 
     sealed class DialogChild {
@@ -233,7 +236,8 @@ class RootComponentImpl(
             is NavigationTree.Blog -> navigation.push(Config.BlogConfig(blog = screen.blog))
             is NavigationTree.BlogPost -> navigation.push(
                 Config.PostConfig(
-                    post = screen.post
+                    post = screen.post,
+                    scrollToComments = screen.scrollToComments,
                 )
             )
 
@@ -249,6 +253,7 @@ class RootComponentImpl(
                 DialogConfig.AppSettings
             )
             NavigationTree.History -> navigation.push(Config.History)
+            NavigationTree.Bookmarks -> navigation.push(Config.Bookmarks)
 
             NavigationTree.Logout -> dialogNavigation.activate(DialogConfig.Logout)
             is NavigationTree.Qr -> dialogNavigation.activate(
@@ -362,6 +367,12 @@ class RootComponentImpl(
 
             is Config.PairSend -> RootComponent.Child.PairSendChild(
                 pairSendComponent(componentContext, config)
+            )
+            Config.Bookmarks -> RootComponent.Child.BookmarksChild(
+                BookmarksComponentImpl(
+                    componentContext,
+                    onBack = { navigation.popWhile { it == Config.Bookmarks } },
+                )
             )
             Config.History -> RootComponent.Child.HistoryChild(
                 HistoryComponentImpl(
@@ -570,6 +581,7 @@ class RootComponentImpl(
         PostComponentImpl(
             componentContext = componentContext,
             post = config.post,
+            scrollToComments = config.scrollToComments,
             onBackClicked = { navigation.popWhile { it == config } }
         )
 
@@ -754,6 +766,9 @@ class RootComponentImpl(
         data object History : Config
 
         @Serializable
+        data object Bookmarks : Config
+
+        @Serializable
         data class BlogConfig(
             val blog: Blog,
             val id: String = Uuid.random().toString()
@@ -771,7 +786,7 @@ class RootComponentImpl(
         ) : Config
 
         @Serializable
-        data class PostConfig(val post: Post) : Config
+        data class PostConfig(val post: Post, val scrollToComments: Boolean = true) : Config
 
         @Serializable
         data object QrLogin : Config

@@ -12,6 +12,7 @@ data class PostViewState(
     val progressProgressState: ProgressState = ProgressState.Init,
     val items: ImmutableList<PostViewItem> = persistentListOf(),
     val commentForm: CommentForm = CommentForm(),
+    val scrollToComments: Boolean = true,
 ) {
     val comments: List<PostViewItem.CommentItem> get() = items.filterIsInstance<PostViewItem.CommentItem>()
 

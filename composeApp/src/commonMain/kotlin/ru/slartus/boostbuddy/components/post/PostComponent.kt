@@ -46,10 +46,11 @@ interface PostComponent {
 class PostComponentImpl(
     componentContext: ComponentContext,
     private val post: Post,
+    scrollToComments: Boolean,
     override val onBackClicked: () -> Unit,
 ) : BaseComponent<PostViewState, Any>(
     componentContext,
-    PostViewState(post)
+    PostViewState(post, scrollToComments = scrollToComments)
 ), PostComponent {
     private val settingsRepository by Inject.lazy<SettingsRepository>()
     private val commentsRepository by Inject.lazy<CommentsRepository>()

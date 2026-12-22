@@ -19,6 +19,7 @@ interface TopBarComponent {
     fun onRefreshClicked()
     fun onSettingsClicked()
     fun onHistoryClicked()
+    fun onBookmarksClicked()
     fun onFeedbackClicked()
     fun onFilterClicked()
     fun onSearchQueryChange(query: String)
@@ -47,6 +48,10 @@ internal class TopBarComponentImpl(
     override fun onSettingsClicked() {
         analytics.trackEvent("main_menu", mapOf("action" to "open"))
         navigationRouter.navigateTo(NavigationTree.AppSettings)
+    }
+
+    override fun onBookmarksClicked() {
+        navigationRouter.navigateTo(NavigationTree.Bookmarks)
     }
 
     override fun onHistoryClicked() {

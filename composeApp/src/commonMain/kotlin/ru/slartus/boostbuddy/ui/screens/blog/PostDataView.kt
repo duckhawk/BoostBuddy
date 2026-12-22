@@ -73,7 +73,7 @@ internal fun ContentView(
         is Content.Unknown -> FocusableBox { PostDataUnknownView(postData.sourceType) }
 
         is Content.OkVideo -> FocusableBox { PostDataOkVideoView(postData, onVideoClick) }
-        is Content.Image -> FocusableBox { PostDataImageView(postData) }
+        is Content.Image -> PostDataImageView(postData)
         is Content.Video -> FocusableBox { PostDataVideoView(postData, openUrl) }
         is Content.AudioFile -> PostDataAudioFileView(signedQuery, postData, authorName)
         is Content.AnnotatedText -> FocusableBox { AnnotatedTextView(postData, openUrl) }
@@ -240,7 +240,9 @@ private fun VideoPreview(url: String, onClick: () -> Unit) {
 
 @Composable
 private fun PostDataImageView(postData: Content.Image) {
-    Box(modifier = Modifier.heightIn(min = 200.dp).focusable()) {
+    var isOpen by remember { mutableStateOf(false) }
+    if (isOpen) ImageViewerDialog(postData.url, onDismiss = { isOpen = false })
+    Box(modifier = Modifier.heightIn(min = 200.dp).clickable { isOpen = true }) {
         Image(
             modifier = Modifier
                 .widthIn(max = 640.dp)

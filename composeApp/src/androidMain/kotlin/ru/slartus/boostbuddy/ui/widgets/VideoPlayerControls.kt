@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -54,6 +55,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -142,6 +144,8 @@ internal fun VideoPlayerChrome(
     isEnded: Boolean,
     playbackMode: PlaybackMode,
     scaleMode: VideoScaleMode,
+    isControllerAllowed: Boolean,
+    onPictureInPictureClick: (() -> Unit)?,
     onStopClick: () -> Unit,
     onSettingsClick: (() -> Unit)? = null,
 ) {
@@ -417,7 +421,7 @@ internal fun VideoPlayerChrome(
         }
 
         AnimatedVisibility(
-            visible = controllerState.isVisible,
+            visible = controllerState.isVisible && isControllerAllowed,
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
@@ -454,8 +458,15 @@ internal fun VideoPlayerChrome(
                             },
                         )
                     }
+                    if (onPictureInPictureClick != null) {
+                        PlayerTopButton(
+                            icon = Icons.Filled.PictureInPictureAlt,
+                            description = "Картинка в картинке",
+                            onClick = onPictureInPictureClick,
+                        )
+                    }
                     if (onSettingsClick != null) {
-                        PlayerQualityButton(
+                        PlayerTopButton(
                             onClick = {
                                 controllerState.showWithAutoHide()
                                 onSettingsClick()
@@ -517,7 +528,7 @@ internal fun VideoPlayerChrome(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = 16.dp),
-            visible = zoomBadgeVisible,
+            visible = zoomBadgeVisible && isControllerAllowed,
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
@@ -744,9 +755,11 @@ private fun formatZoom(zoom: Float): String {
 }
 
 @Composable
-private fun PlayerQualityButton(
+private fun PlayerTopButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.Filled.Settings,
+    description: String = "Качество видео",
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -770,8 +783,8 @@ private fun PlayerQualityButton(
         Icon(
             modifier = Modifier.fillMaxSize(),
             tint = LightColorScheme.background,
-            imageVector = Icons.Filled.Settings,
-            contentDescription = "Качество видео",
+            imageVector = icon,
+            contentDescription = description,
         )
     }
 }

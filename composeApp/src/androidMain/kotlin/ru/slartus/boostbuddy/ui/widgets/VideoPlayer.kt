@@ -193,7 +193,9 @@ private fun VideoPlayerContent(
         }
     }
 
+    val pictureInPicture = rememberPictureInPicture(player)
     player.observeLifeCycle(
+        isInPictureInPicture = pictureInPicture::isActiveNow,
         pauseInBackground = !backgroundPlayback || LocalPlatformConfiguration.current.platform.isTV
     )
 
@@ -239,6 +241,8 @@ private fun VideoPlayerContent(
         isEnded = isEnded,
         playbackMode = playbackMode,
         scaleMode = scaleMode,
+        isControllerAllowed = !pictureInPicture.isActive,
+        onPictureInPictureClick = pictureInPicture.enter?.let { enter -> { enter(player) } },
         onStopClick = onStopClick,
         onSettingsClick = onSettingsClick,
     )
@@ -271,13 +275,17 @@ private fun buildMediaItem(mediaInfo: MediaInfo, playerUrl: PlayerUrl): MediaIte
  * to save battery and traffic. Otherwise playback pauses with the activity, as before.
  */
 @Composable
-private fun Player.observeLifeCycle(pauseInBackground: Boolean) {
+private fun Player.observeLifeCycle(
+    pauseInBackground: Boolean,
+    isInPictureInPicture: () -> Boolean,
+) {
     val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(this, lifecycleOwner, pauseInBackground) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_PAUSE -> if (pauseInBackground) pause()
+                // In picture-in-picture the activity is paused but still visible.
+                Lifecycle.Event.ON_PAUSE -> if (pauseInBackground && !isInPictureInPicture()) pause()
                 Lifecycle.Event.ON_STOP ->
                     if (pauseInBackground) pause() else setVideoTrackEnabled(false)
 

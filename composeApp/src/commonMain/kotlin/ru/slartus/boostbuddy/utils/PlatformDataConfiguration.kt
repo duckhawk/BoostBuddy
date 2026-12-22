@@ -36,6 +36,7 @@ import ru.slartus.boostbuddy.data.pairing.PairingSender
 import ru.slartus.boostbuddy.data.repositories.AppSettings
 import ru.slartus.boostbuddy.data.repositories.AudioProgressRepository
 import ru.slartus.boostbuddy.data.repositories.BlogRepository
+import ru.slartus.boostbuddy.data.repositories.BookmarksRepository
 import ru.slartus.boostbuddy.data.repositories.EventsRepository
 import ru.slartus.boostbuddy.data.repositories.FeedRepository
 import ru.slartus.boostbuddy.data.repositories.GithubRepository
@@ -92,6 +93,7 @@ object PlatformDataConfiguration {
             }
             bindSingleton { GlobalExceptionHandlersChain() }
             bindSingleton { platformConfiguration }
+            bindSingleton { BookmarksRepository(settings = instance(), json = instance()) }
             bindSingleton {
                 NewPostsTracker(
                     settings = SettingsFactory(platformConfiguration = instance()).createHistory(),

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,6 +23,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Comment
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.outlined.Lock
@@ -34,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +54,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.seiko.imageloader.rememberImagePainter
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.datetime.Clock
 import ru.slartus.boostbuddy.components.feed.FeedPostItem
+import ru.slartus.boostbuddy.data.Inject
+import ru.slartus.boostbuddy.data.repositories.BookmarksRepository
 import ru.slartus.boostbuddy.data.repositories.models.Content
 import ru.slartus.boostbuddy.data.repositories.models.Poll
 import ru.slartus.boostbuddy.data.repositories.models.PollOption
@@ -83,6 +90,7 @@ private fun ScrollToHeaderOnAppearEffect(
 
 internal object PostViewTestTags {
     const val LIKE_BUTTON = "post_view_like_button"
+    const val BOOKMARK_BUTTON = "post_view_bookmark_button"
 }
 
 @Composable
@@ -304,6 +312,8 @@ internal fun PostView(
                     text = post.count.comments.toString()
                 )
             }
+            Spacer(Modifier.weight(1f))
+            BookmarkButton(post)
         }
     }
 }
@@ -372,6 +382,23 @@ private fun TitleView(text: String) {
             text = text,
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.titleMedium
+        )
+    }
+}
+
+@Composable
+private fun BookmarkButton(post: Post) {
+    val repository = remember { Inject.instance<BookmarksRepository>() }
+    val bookmarks by repository.items.collectAsState()
+    val isBookmarked = bookmarks.any { it.postId == post.id }
+    PostActionButton(
+        modifier = Modifier.testTag(PostViewTestTags.BOOKMARK_BUTTON),
+        onClick = { repository.toggle(post, now = Clock.System.now().epochSeconds) },
+    ) {
+        Icon(
+            modifier = Modifier.size(22.dp),
+            imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+            contentDescription = if (isBookmarked) "Убрать из закладок" else "В закладки",
         )
     }
 }

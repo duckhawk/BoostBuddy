@@ -118,6 +118,7 @@ internal fun PostScreen(component: PostComponent) {
                     FullPostView(
                         post = state.post,
                         items = state.items,
+                        scrollToComments = state.scrollToComments,
                         lastSentCommentId = state.commentForm.lastSentId,
                         onReplyClick = if (canComment) component::onReplyClicked else null,
                         onMoreClick = {
@@ -145,6 +146,7 @@ internal fun PostScreen(component: PostComponent) {
 private fun FullPostView(
     post: Post,
     items: ImmutableList<PostViewItem>,
+    scrollToComments: Boolean,
     lastSentCommentId: String?,
     onReplyClick: ((Comment) -> Unit)?,
     onMoreClick: () -> Unit,
@@ -155,8 +157,9 @@ private fun FullPostView(
     onDeleteVoteClick: (Post, poll: Poll) -> Unit,
     onLikeClick: () -> Unit,
 ) {
-    // Opened to read the comments, or the post itself when there are none.
-    val state = rememberLazyListState(initialFirstVisibleItemIndex = if (items.isEmpty()) 0 else 1)
+    val state = rememberLazyListState(
+        initialFirstVisibleItemIndex = if (scrollToComments && items.isNotEmpty()) 1 else 0
+    )
     var shownSentCommentId by rememberSaveable { mutableStateOf(lastSentCommentId) }
     LaunchedEffect(lastSentCommentId) {
         if (lastSentCommentId == null || lastSentCommentId == shownSentCommentId) return@LaunchedEffect

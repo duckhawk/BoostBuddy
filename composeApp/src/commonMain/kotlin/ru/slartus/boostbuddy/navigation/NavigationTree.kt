@@ -9,8 +9,8 @@ sealed interface Screen
 object NavigationTree {
     data object Main : Screen
     class Blog(val blog: ru.slartus.boostbuddy.data.repositories.Blog) : Screen
-    class BlogPost(val post: Post) :
-        Screen
+    /** [scrollToComments]: open at the comments rather than at the post itself. */
+    class BlogPost(val post: Post, val scrollToComments: Boolean = true) : Screen
 
     class Video(
         val blogUrl: String,
@@ -21,6 +21,7 @@ object NavigationTree {
 
     data object AppSettings : Screen
     data object History : Screen
+    data object Bookmarks : Screen
 
     data object Logout : Screen
     class Qr(val title: String, val url: String) : Screen
