@@ -74,6 +74,9 @@ class SubscribesComponentImpl(
 
     init {
         subscribeToken()
+        scope.launch {
+            subscribesRepository.changes.collect { fetchSubscribes() }
+        }
     }
 
     private fun subscribeToken() {

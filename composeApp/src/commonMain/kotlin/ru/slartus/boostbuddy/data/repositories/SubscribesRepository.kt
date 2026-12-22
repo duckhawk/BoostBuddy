@@ -1,6 +1,9 @@
 package ru.slartus.boostbuddy.data.repositories
 
 import io.ktor.client.call.body
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.serialization.Serializable
 import ru.slartus.boostbuddy.data.api.BoostyApi
 import ru.slartus.boostbuddy.data.api.model.RemoteSearchBlogsResponse
@@ -9,6 +12,15 @@ import ru.slartus.boostbuddy.utils.fetchOrError
 internal class SubscribesRepository(
     private val boostyApi: BoostyApi
 ) {
+    private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Emits when the user subscribed or unsubscribed somewhere in the app. */
+    val changes: SharedFlow<Unit> = _changes.asSharedFlow()
+
+    fun notifyChanged() {
+        _changes.tryEmit(Unit)
+    }
+
     suspend fun getSubscribes(): Result<List<SubscribeItem>> =
         fetchOrError {
             val response: SubscribesResponse = boostyApi.subscribes(

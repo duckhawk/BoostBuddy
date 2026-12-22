@@ -21,6 +21,7 @@ import ru.slartus.boostbuddy.data.api.model.RemoteFeedTagResponse
 import ru.slartus.boostbuddy.data.api.model.RemotePostResponse
 import ru.slartus.boostbuddy.data.api.model.RemoteSearchResponse
 import ru.slartus.boostbuddy.data.api.model.RemoteSearchBlogsResponse
+import ru.slartus.boostbuddy.data.api.model.RemoteSubscriptionLevelsResponse
 import ru.slartus.boostbuddy.data.ktor.SkipTokenRefresh
 import kotlin.time.ExperimentalTime
 
@@ -123,6 +124,16 @@ internal class BoostyApi(
     suspend fun blogInfo(
         blogUrl: String
     ): RemoteBlogInfoResponse = httpClient.get("v1/blog/$blogUrl").body()
+
+    suspend fun subscriptionLevels(
+        blogUrl: String
+    ): RemoteSubscriptionLevelsResponse = httpClient.get("v1/blog/$blogUrl/subscription_level/") {
+        parameter("show_free_level", true)
+    }.body()
+
+    /** Free subscription ("follow"), as the web client does. */
+    suspend fun followBlog(blogUrl: String): HttpResponse =
+        httpClient.post("v1/blog/$blogUrl/follow")
 
     suspend fun feed(
         limit: Int,
