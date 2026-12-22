@@ -42,7 +42,9 @@ actual class AudioPlayer actual constructor(
         this.speed = speed
         listener.onStateChanged(AudioPlayerState.Preparing)
         withPlayer { player ->
-            player.setMediaItem(track.toMediaItem(), startPosition * 1000L)
+            // Not setMediaItem(item, position): a controller reports the old position after it
+            // until the session answers, and a pause in between would save that one.
+            player.setMediaItems(listOf(track.toMediaItem()), 0, startPosition * 1000L)
             player.setPlaybackSpeed(this.speed)
             player.prepare()
             player.play()

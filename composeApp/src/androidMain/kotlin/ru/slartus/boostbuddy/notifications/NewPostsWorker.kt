@@ -24,28 +24,34 @@ internal class NewPostsWorker(
     context: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
-    private val settings = Inject.instance<SettingsRepository>()
-    private val tracker = Inject.instance<NewPostsTracker>()
-    private val feed = Inject.instance<FeedRepository>()
+    // Lazy: WorkManager may create the worker before Application.onCreate has set up the DI.
+    private val settings by Inject.lazy<SettingsRepository>()
+    private val tracker by Inject.lazy<NewPostsTracker>()
+    private val feed by Inject.lazy<FeedRepository>()
 
     override suspend fun doWork(): Result {
         if (!isActive()) return Result.success()
         val now = System.currentTimeMillis() / 1000
         val since = tracker.since()
         if (since == null) {
-            // Logged in again after a logout, which stops the tracking.
             tracker.start(now)
             return Result.success()
         }
 
-        val posts = loadPostsSince(since)
-            ?: return if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
+        val feedPosts = loadPostsSince(since)
         // Logged out or turned off while the requests were in flight.
         if (!isActive()) return Result.success()
-        NewPostsNotifications.show(applicationContext, tracker.claimNew(posts).filter { it.hasAccess })
-        tracker.advance(now - KEEP_SECONDS)
+        NewPostsNotifications.show(applicationContext, tracker.claimNew(feedPosts.posts).filter { it.hasAccess })
+        if (!feedPosts.isComplete) {
+            // What was not reached stays new: the tracking start is not moved.
+            return if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
+        }
+        // The newest post is a lower bound of the server time, whatever the device clock says.
+        feedPosts.posts.maxOfOrNull { it.publishedAt }?.let { tracker.advance(minOf(now, it) - KEEP_SECONDS) }
         return Result.success()
     }
+
+    private class FeedPosts(val posts: List<Post>, val isComplete: Boolean)
 
     private suspend fun isActive(): Boolean =
         settings.getSettings().notifyNewPosts &&
@@ -53,27 +59,26 @@ internal class NewPostsWorker(
             !settings.hasPendingSession()
 
     /** The feed is newest first: stops at the first page without posts from [since] on. */
-    private suspend fun loadPostsSince(since: Long): List<Post>? {
+    private suspend fun loadPostsSince(since: Long): FeedPosts {
         val result = mutableListOf<Post>()
         var offset: String? = null
         repeat(MAX_PAGES) {
-            // Posts already loaded are still reported, the rest is found by the next check.
             val page = feed.getData(offset = offset, filter = Filter()).getOrNull()
-                ?: return result.takeIf { it.isNotEmpty() }
+                ?: return FeedPosts(result, isComplete = false)
             val recent = page.items.filter { it.publishedAt >= since }
             result += recent
             val extra = page.extra
-            if (recent.isEmpty() || extra == null || extra.isLast) return result
+            if (recent.isEmpty() || extra == null || extra.isLast) return FeedPosts(result, isComplete = true)
             offset = extra.offset
         }
-        return result
+        return FeedPosts(result, isComplete = true)
     }
 
     companion object {
         private const val WORK_NAME = "new_posts"
         private const val PERIOD_MINUTES = 30L
         private const val MAX_ATTEMPTS = 2
-        private const val MAX_PAGES = 5
+        private const val MAX_PAGES = 30
 
         /** Posts may show up in the feed later than their publish time. */
         private const val KEEP_SECONDS = 2 * 24 * 60 * 60L

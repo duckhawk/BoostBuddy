@@ -24,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.builtins.ListSerializer
@@ -445,7 +446,12 @@ class RootComponentImpl(
         watchHistoryRepository.clear()
         audioPlayerHolder.reset()
         scope.launch {
-            newPostsTracker.reset()
+            // Keep tracking from now on, so posts published before the next login are not lost.
+            if (settingsRepository.getSettings().notifyNewPosts) {
+                newPostsTracker.start(Clock.System.now().epochSeconds)
+            } else {
+                newPostsTracker.reset()
+            }
             settingsRepository.putAccessToken(null)
             settingsRepository.putRefreshToken(null)
             settingsRepository.putTokenExpiresAt(null)
